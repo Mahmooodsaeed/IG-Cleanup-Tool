@@ -10,10 +10,10 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='15' y='1' width='2' height='5' fill='%234331c9'/%3E%3Ccircle cx='16' cy='2.5' r='2.5' fill='%23ffb84d'/%3E%3Crect x='2' y='6' width='28' height='22' rx='10' fill='%236d5dfc'/%3E%3Crect x='6' y='11' width='20' height='12' rx='6' fill='%2315122e'/%3E%3Ccircle cx='12' cy='17' r='2.4' fill='%238ff3ff'/%3E%3Ccircle cx='20' cy='17' r='2.4' fill='%238ff3ff'/%3E%3C/svg%3E">
 <style>
 :root{
-  --bg:#f7f7fb; --surface:#ffffff; --surface-2:#f2f2f7; --ink:#15151c; --ink-2:#4b4b5a; --mute:#80808f;
+  --bg:#f7f7fb; --surface:#ffffff; --surface-2:#f2f2f7; --ink:#15151c; --ink-2:#4b4b5a; --mute:#686876;
   --line:#e6e6ee; --line-2:#d9d9e4;
   --accent:#6d5dfc; --accent-ink:#ffffff; --accent-soft:#efedff; --accent-text:#5443e8;
-  --ok:#14804a; --ok-soft:#e6f6ec; --warn:#a15c00; --warn-soft:#fff4e0; --bad:#c62a2a; --bad-soft:#fdecec;
+  --ok:#11733f; --ok-soft:#e6f6ec; --warn:#a15c00; --warn-soft:#fff4e0; --bad:#c62a2a; --bad-soft:#fdecec;
   --shadow:0 1px 2px rgba(20,20,40,.04),0 4px 16px rgba(20,20,40,.05);
   --r:14px; --r-sm:10px;
   --font-sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
@@ -89,7 +89,7 @@ button{font:inherit;color:inherit}
 .step .lede{margin:0;color:var(--ink-2);font-size:14.5px}
 .step-b{padding:14px 22px 22px 68px}
 @media (max-width:640px){.step-b{padding:12px 16px 18px}.step-h{padding:18px 16px 2px}}
-.step.locked .step-b{opacity:.5;pointer-events:none;user-select:none}
+.step.locked .step-b{filter:grayscale(1);pointer-events:none;user-select:none}
 .locked-note{display:none;font-size:13px;color:var(--mute);margin:6px 0 0}
 .step.locked .locked-note{display:block}
 
@@ -192,7 +192,8 @@ input[type=number]{width:80px}
 .row:last-child{border-bottom:0}
 .row:hover{background:var(--surface-2)}
 .row.sel{background:var(--accent-soft)}
-.row.is-keep .who,.row.is-done .who{opacity:.55}
+.row.is-keep .av,.row.is-done .av{opacity:.55}
+.row.is-keep .handle,.row.is-done .handle{color:var(--mute)}
 .row.is-done .handle{text-decoration:line-through}
 .cb{display:grid;place-items:center;height:100%;cursor:pointer}
 .cb input{width:17px;height:17px;accent-color:var(--accent);cursor:pointer}
@@ -217,6 +218,7 @@ input[type=number]{width:80px}
 .selbar b{font-size:14px;margin-right:4px}
 .selbar .btn{background:transparent;color:var(--bg);border-color:color-mix(in srgb,var(--bg) 30%,transparent)}
 .selbar .btn:hover{border-color:var(--bg)}
+.selbar .btn.ghost:hover{background:color-mix(in srgb,var(--bg) 14%,transparent)}
 .selbar .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .selbar .spacer{flex:1}
 
