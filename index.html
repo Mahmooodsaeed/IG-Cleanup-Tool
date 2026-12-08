@@ -268,10 +268,14 @@ textarea{width:100%;min-height:96px;font:13px/1.5 var(--font-mono) !important;bo
 
 footer{border-top:1px solid var(--line);padding:26px 0 44px;color:var(--mute);font-size:13px;text-align:center}
 footer p{margin:0 auto;max-width:640px;line-height:1.6}
-.made{display:inline-flex;align-items:center;gap:8px;margin-top:12px;color:var(--ink-2);font-weight:600;font-size:13.5px}
+.made{display:inline-flex;align-items:center;gap:8px;margin-top:14px;color:var(--ink-2);font-weight:600;font-size:13.5px}
 .made a{display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 11px 4px 8px;transition:border-color .12s,color .12s}
 .made a:hover{text-decoration:none;color:var(--accent-text);border-color:var(--accent)}
 .made svg{flex:none}
+.coffee{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 12px;margin-top:18px;color:var(--ink-2);font-size:13.5px}
+.coffee a{display:inline-flex;align-items:center;gap:7px;padding:7px 15px 7px 12px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-weight:600;transition:background .12s}
+.coffee a:hover{text-decoration:none;background:var(--accent-text)}
+.coffee svg{flex:none}
 
 .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.25);transition:all .2s;z-index:50;pointer-events:none;max-width:calc(100% - 32px)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
@@ -603,6 +607,13 @@ footer p{margin:0 auto;max-width:640px;line-height:1.6}
 <footer>
   <div class="wrap">
     <p>IG Cleanup is free and open source (MIT licence). It is not affiliated with Instagram or Meta. Use it at your own risk and respect Instagram's limits.</p>
+    <div class="coffee">
+      <span>Found IG Cleanup useful? A one-time tip keeps it free and updated.</span>
+      <a href="https://www.patreon.com/Moodisaeed/posts/buy-me-coffee-177606544" target="_blank" rel="noopener noreferrer">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 3.5v2M12 3.5v2"/></svg>
+        Buy me a coffee
+      </a>
+    </div>
     <div class="made">Made by Mahmood Saeed
       <a href="https://www.linkedin.com/in/mahmood-i-saeed" target="_blank" rel="noopener noreferrer" aria-label="Mahmood Saeed on LinkedIn">
         <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#0A66C2"/><path fill="#fff" d="M7.1 9.5h2.6v8.3H7.1zm1.3-4.1a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm2.9 4.1h2.5v1.1h.04c.35-.66 1.2-1.36 2.47-1.36 2.64 0 3.13 1.74 3.13 4v4.55h-2.6v-4.03c0-.96-.02-2.2-1.34-2.2-1.34 0-1.55 1.05-1.55 2.13v4.1h-2.6z"/></svg>
