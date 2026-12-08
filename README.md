@@ -169,6 +169,12 @@ Instagram-Cleanup-Tool/
 - Step 4 needs a desktop browser. Everything else also works on a phone.
 - The lists are a snapshot from the day of your export. Download a fresh export to see current numbers.
 
+## Support
+
+If this saved you time, you can [buy me a coffee](https://www.patreon.com/Moodisaeed/posts/buy-me-coffee-177606544). It's a one-time tip on Patreon, no subscription.
+
+[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-Patreon-6B4F3A?style=for-the-badge&logo=patreon&logoColor=white)](https://www.patreon.com/Moodisaeed/posts/buy-me-coffee-177606544)
+
 ## License
 
 [MIT](LICENSE). Free to use, change and share.
