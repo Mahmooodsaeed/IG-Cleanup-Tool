@@ -48,6 +48,23 @@ The page explains each step in detail, with help for common problems.
 
 ![Dark mode](Dark.png)
 
+## Common questions
+
+**How do I see who doesn't follow me back on Instagram without giving my password?**
+Download your "Followers and following" data from Instagram (Settings → Accounts Center → Your information and permissions → Download your information), then open the ZIP in [IG Cleanup](https://mahmooodsaeed.github.io/IG-Cleanup-Tool/). It lists everyone you follow who doesn't follow you back. Nothing is uploaded and you never type your password.
+
+**How do I cancel all my pending follow requests on Instagram?**
+IG Cleanup reads the requests you've sent from the same export and lists them in the "Pending requests" tab. Select them, and the generated script cancels them one by one in your own Instagram tab, at a slow, random pace.
+
+**Is there a safe way to mass unfollow on Instagram?**
+No method is completely risk-free, because automating actions is against Instagram's Terms of Use. IG Cleanup keeps the risk low: it works in small batches (about 50 per run), waits a random time between accounts and stops as soon as Instagram shows "Try Again Later". You can also use the lists to unfollow by hand.
+
+**How is this different from unfollow apps?**
+Most unfollow apps ask for your Instagram password or full account access, which hands your account to someone else's server. IG Cleanup is a single open-source web page that runs in your browser and never needs either.
+
+**Is it free?**
+Yes. It's free and open source under the MIT licence, with no sign-up, ads or limits.
+
 ## Staying safe
 
 Instagram limits how fast anyone can unfollow. Going too fast gets you a temporary **"Try Again Later"** block.

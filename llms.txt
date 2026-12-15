@@ -1,0 +1,33 @@
+# IG Cleanup
+
+> Free, open-source web tool to see who doesn't follow you back on Instagram, cancel pending follow requests and unfollow in safe, slow batches. It runs entirely in the browser from Instagram's official data export. No password, no login, no app, nothing uploaded.
+
+- Tool: https://mahmooodsaeed.github.io/IG-Cleanup-Tool/
+- Source code and docs: https://github.com/Mahmooodsaeed/IG-Cleanup-Tool
+- Licence: MIT. Price: free.
+- Made by Mahmood Saeed.
+
+## What it does
+
+- Lists accounts you follow that don't follow you back
+- Lists follow requests you sent that are still pending, so you can cancel them
+- Shows your fans (people who follow you that you don't follow back)
+- Lets you mark accounts to keep, so they're never removed
+- Generates a small script that unfollows or cancels requests in your own logged-in Instagram tab, about 50 per run, with random pauses, and stops if Instagram shows "Try Again Later"
+
+## How it works
+
+1. Request your "Followers and following" data from Instagram in JSON format (Settings, Accounts Center, Your information and permissions, Download your information).
+2. Open the downloaded ZIP in the tool. It is read in the browser and never uploaded.
+3. Choose who to remove.
+4. On a desktop browser (Chrome, Edge or Brave), paste the generated script into the Console on instagram.com.
+
+## Good to know
+
+- Privacy: the page is a single HTML file with a Content Security Policy that blocks uploads. The script never asks for or reads the password.
+- Risk: automating actions is against Instagram's Terms of Use, so there is always some risk. The tool keeps batches small and slow. Lists can also be used to unfollow by hand.
+- Step 4 needs a desktop browser. Steps 1 to 3 work on a phone.
+
+## Optional
+
+- README with full details: https://github.com/Mahmooodsaeed/IG-Cleanup-Tool#readme
