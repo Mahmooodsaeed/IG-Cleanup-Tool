@@ -10,6 +10,7 @@
 ## What it does
 
 - Lists accounts you follow that don't follow you back
+- Search followers, following and pending follow requests by username
 - Lists follow requests you sent that are still pending, so you can cancel them
 - Shows your fans (people who follow you that you don't follow back)
 - Lets you mark accounts to keep, so they're never removed
@@ -27,6 +28,13 @@
 - Privacy: the page is a single HTML file with a Content Security Policy that blocks uploads. The script never asks for or reads the password.
 - Risk: automating actions is against Instagram's Terms of Use, so there is always some risk. The tool keeps batches small and slow. Lists can also be used to unfollow by hand.
 - Step 4 needs a desktop browser. Steps 1 to 3 work on a phone.
+
+## Guides
+
+- [How to see and cancel pending follow requests on Instagram](https://mahmooodsaeed.github.io/IG-Cleanup-Tool/guides/pending-follow-requests/)
+- [How to see who doesn't follow you back on Instagram, without your password](https://mahmooodsaeed.github.io/IG-Cleanup-Tool/guides/not-following-back/)
+- [How to download your Instagram followers and follow requests data](https://mahmooodsaeed.github.io/IG-Cleanup-Tool/guides/download-instagram-data/)
+- [Are Instagram unfollow and follower tracker apps safe?](https://mahmooodsaeed.github.io/IG-Cleanup-Tool/guides/are-unfollow-apps-safe/)
 
 ## Optional
 

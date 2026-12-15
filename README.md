@@ -50,6 +50,8 @@ The page explains each step in detail, with help for common problems.
 
 ## Common questions
 
+Step-by-step guides: [pending follow requests](https://mahmooodsaeed.github.io/IG-Cleanup-Tool/guides/pending-follow-requests/) · [who doesn't follow you back](https://mahmooodsaeed.github.io/IG-Cleanup-Tool/guides/not-following-back/) · [downloading your data](https://mahmooodsaeed.github.io/IG-Cleanup-Tool/guides/download-instagram-data/) · [are unfollow apps safe?](https://mahmooodsaeed.github.io/IG-Cleanup-Tool/guides/are-unfollow-apps-safe/)
+
 **How do I see who doesn't follow me back on Instagram without giving my password?**
 Download your "Followers and following" data from Instagram (Settings → Accounts Center → Your information and permissions → Download your information), then open the ZIP in [IG Cleanup](https://mahmooodsaeed.github.io/IG-Cleanup-Tool/). It lists everyone you follow who doesn't follow you back. Nothing is uploaded and you never type your password.
 

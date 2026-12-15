@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Nothing on this page may connect to the internet. The browser enforces this rule. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'">
-<meta name="description" content="Free tool to see who doesn&#x27;t follow you back on Instagram, cancel old follow requests and unfollow in safe, slow batches. Works from Instagram&#x27;s own data export in your browser. No password, no login, no app.">
+<meta name="description" content="Free tool to see who doesn&#x27;t follow you back on Instagram, search your followers, following and pending follow requests, and unfollow or cancel requests in safe, slow batches. Works from Instagram&#x27;s own data export in your browser. No password, no login, no app.">
 <title>IG Cleanup: See Who Doesn't Follow You Back on Instagram (No Password)</title>
 <link rel="canonical" href="https://mahmooodsaeed.github.io/IG-Cleanup-Tool/">
 <!-- Link previews (WhatsApp, Facebook, Instagram, X, LinkedIn) -->
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://mahmooodsaeed.github.io/IG-Cleanup-Tool/">
 <meta property="og:title" content="IG Cleanup: See Who Doesn&#x27;t Follow You Back on Instagram (No Password)">
-<meta property="og:description" content="Free tool to see who doesn&#x27;t follow you back on Instagram, cancel old follow requests and unfollow in safe, slow batches. Works from Instagram&#x27;s own data export in your browser. No password, no login, no app.">
+<meta property="og:description" content="Free tool to see who doesn&#x27;t follow you back on Instagram, search your followers, following and pending follow requests, and unfollow or cancel requests in safe, slow batches. Works from Instagram&#x27;s own data export in your browser. No password, no login, no app.">
 <meta property="og:image" content="https://mahmooodsaeed.github.io/IG-Cleanup-Tool/Light.png">
 <meta name="twitter:card" content="summary_large_image">
 <!-- Structured data for search engines and AI assistants (data only, not run as code) -->
@@ -25,7 +25,7 @@
    "@id": "https://mahmooodsaeed.github.io/IG-Cleanup-Tool/#app",
    "name": "IG Cleanup",
    "url": "https://mahmooodsaeed.github.io/IG-Cleanup-Tool/",
-   "description": "Free tool to see who doesn't follow you back on Instagram, cancel old follow requests and unfollow in safe, slow batches. Works from Instagram's own data export in your browser. No password, no login, no app.",
+   "description": "Free tool to see who doesn't follow you back on Instagram, search your followers, following and pending follow requests, and unfollow or cancel requests in safe, slow batches. Works from Instagram's own data export in your browser. No password, no login, no app.",
    "applicationCategory": "UtilitiesApplication",
    "operatingSystem": "Any desktop web browser (Chrome, Edge, Brave)",
    "browserRequirements": "Requires JavaScript",
@@ -38,6 +38,7 @@
    "license": "https://opensource.org/licenses/MIT",
    "featureList": [
     "See who doesn't follow you back on Instagram",
+    "Search your followers, following and pending follow requests by username",
     "Cancel old pending follow requests",
     "Unfollow in slow, random-paced batches",
     "Keep list to protect accounts you want to keep",
@@ -55,7 +56,8 @@
    },
    "sameAs": [
     "https://github.com/Mahmooodsaeed/IG-Cleanup-Tool"
-   ]
+   ],
+   "dateModified": "2026-12-15"
   },
   {
    "@type": "FAQPage",
@@ -379,6 +381,7 @@ footer p{margin:0 auto;max-width:640px;line-height:1.6}
 .made a{display:inline-flex;align-items:center;gap:6px;color:var(--ink-2);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 11px 4px 8px;transition:border-color .12s,color .12s}
 .made a:hover{text-decoration:none;color:var(--accent-text);border-color:var(--accent)}
 .made svg{flex:none}
+.guides-nav{margin-top:14px;font-size:13.5px;line-height:1.8}
 .coffee{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 12px;margin-top:18px;color:var(--ink-2);font-size:13.5px}
 .coffee a{display:inline-flex;align-items:center;gap:7px;padding:7px 15px 7px 12px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-weight:600;transition:background .12s}
 .coffee a:hover{text-decoration:none;background:var(--accent-text)}
@@ -460,7 +463,7 @@ footer p{margin:0 auto;max-width:640px;line-height:1.6}
 <main class="wrap">
   <section class="hero">
     <h1>Clean up your Instagram,<br><span>without handing over your password.</span></h1>
-    <p>See who doesn't follow you back, cancel old follow requests, and unfollow in safe, slow batches. Everything happens in your own browser. Nothing is uploaded anywhere.</p>
+    <p>See who doesn't follow you back, search your followers, following and pending follow requests, and unfollow or cancel old requests in safe, slow batches. Everything happens in your own browser. Nothing is uploaded anywhere.</p>
     <div class="facts">
       <div class="fact"><div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div><div><b>No login, no password</b><span>You never type your Instagram password here.</span></div></div>
       <div class="fact"><div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 1l22 22M16.7 16.7A10 10 0 0 1 12 18c-5 0-9-6-9-6a17 17 0 0 1 4.3-4.7M9.9 4.2A9 9 0 0 1 12 4c5 0 9 6 9 6a17 17 0 0 1-2.2 3"/></svg></div><div><b>Your data stays with you</b><span>Files are read on your computer and never leave it.</span></div></div>
@@ -713,7 +716,8 @@ footer p{margin:0 auto;max-width:640px;line-height:1.6}
 
 <footer>
   <div class="wrap">
-    <p>IG Cleanup is free and open source (MIT licence). It is not affiliated with Instagram or Meta. Use it at your own risk and respect Instagram's limits.</p>
+    <p>IG Cleanup is free and open source (MIT licence). It is not affiliated with Instagram or Meta. Use it at your own risk and respect Instagram's limits. Updated December 2026.</p>
+    <nav class="guides-nav" aria-label="Guides"><a href="guides/">Guides</a>: <a href="guides/pending-follow-requests/">Pending follow requests</a> · <a href="guides/not-following-back/">Who doesn't follow you back</a> · <a href="guides/download-instagram-data/">Download your data</a> · <a href="guides/are-unfollow-apps-safe/">Are unfollow apps safe?</a></nav>
     <div class="coffee">
       <span>Found IG Cleanup useful? A one-time tip keeps it free and updated.</span>
       <a href="https://www.patreon.com/Moodisaeed/posts/buy-me-coffee-177606544" target="_blank" rel="noopener noreferrer">
