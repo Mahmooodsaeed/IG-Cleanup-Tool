@@ -128,8 +128,36 @@ ig.evaluate(script);
 await ig.waitForSelector('#igc-start');
 assert.match(await ig.innerText('#igc-status'), /^3 accounts ready to remove/);
 assert.ok(await ig.isHidden('#igc-stop'), 'nothing to stop yet');
+// The box opens in the middle, and can be moved and resized without leaving the page
+const box = async () => { const b = await ig.locator('#igc-panel .box').boundingBox(); return { ...b, right: b.x + b.width, bottom: b.y + b.height }; };
+const near = (a, b, what) => assert.ok(Math.abs(a - b) <= 2, `${what}: ${a} should be about ${b}`);
+const drag = async (from, dx, dy) => {
+  const g = await ig.locator(from).boundingBox(), x = g.x + g.width / 2, y = g.y + g.height / 2;
+  await ig.mouse.move(x, y); await ig.mouse.down(); await ig.mouse.move(x + dx, y + dy, { steps: 4 }); await ig.mouse.up();
+};
+const resizeWindow = async size => { await ig.setViewportSize(size); await ig.waitForTimeout(250); }; // the page hears about it a moment later
+const centred = async size => { const b = await box(); near(b.x + b.width / 2, size.width / 2, 'centre x'); near(b.y + b.height / 2, size.height / 2, 'centre y'); };
+await centred({ width: 1280, height: 720 });
+await resizeWindow({ width: 900, height: 700 });
+await centred({ width: 900, height: 700 });
 await ig.click('#igc-start');
 await ig.waitForSelector('#igc-stop');
+await centred({ width: 900, height: 700 });
+let was = await box(), now;
+await drag('[data-dir=se]', 100, -80); now = await box();
+near(now.width, was.width + 100, 'wider'); near(now.height, was.height - 80, 'shorter'); near(now.x, was.x, 'left edge stays'); near(now.y, was.y, 'top edge stays');
+was = now; await drag('[data-dir=w]', -60, 0); now = await box();
+near(now.width, was.width + 60, 'wider to the left'); near(now.right, was.right, 'right edge stays'); near(now.height, was.height, 'same height');
+was = now; await drag('.top b', -40, 30); now = await box();
+near(now.x, was.x - 40, 'moved left'); near(now.y, was.y + 30, 'moved down'); near(now.width, was.width, 'same width');
+await drag('.top b', 5000, 5000); now = await box();
+assert.ok(now.right <= 900 && now.bottom <= 700, 'stays on the page when moved');
+await drag('[data-dir=nw]', 5000, 5000); now = await box();
+assert.ok(now.width >= 300 && now.height >= 200, 'never gets too small to use');
+await drag('[data-dir=nw]', -5000, -5000); now = await box();
+assert.ok(now.x >= 0 && now.y >= 0 && now.right <= 900 && now.bottom <= 700, 'stays on the page when resized');
+await resizeWindow({ width: 500, height: 420 }); now = await box();
+assert.ok(now.x >= 0 && now.y >= 0 && now.right <= 500 && now.bottom <= 420, 'stays on the page when the window shrinks');
 assert.ok(await ig.isHidden('#igc-start'), 'Start makes way for Stop');
 await ig.waitForSelector('#igc-copy', { timeout: 60000 });
 const finished = (await ig.inputValue('#igc-done')).split('\n').filter(Boolean);

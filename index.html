@@ -651,7 +651,7 @@ footer p{margin:0 auto;max-width:640px;line-height:1.6}
             <span class="kbdPaste"><kbd>Ctrl</kbd> + <kbd>V</kbd></span>
             and press <kbd>Enter</kbd>.
             <br><span class="muted" style="font-size:13.5px">If Chrome says <i>"Don't paste code you don't understand"</i>, type <code>allow pasting</code>, press Enter, then paste again. That warning appears the first time for everyone.</span></li>
-          <li>A small <b>IG Cleanup</b> box appears at the top right of Instagram. Click <b>Start</b>.</li>
+          <li>An <b>IG Cleanup</b> box appears in the middle of Instagram. Click <b>Start</b>. You can drag its top bar to move it, or its edges and corners to resize it.</li>
           <li>A small window opens and works through the accounts. The box shows what's happening and the result for each one. <b>Leave both windows open.</b> You can use other apps in the meantime. Click <b>Stop</b> at any time.</li>
           <li>When it finishes, click <b>Copy list</b> in the box and paste it into step 5 below.</li>
         </ol>
@@ -1130,49 +1130,92 @@ async function igRunner(USERS, MIN, MAX, LIMIT){
   const runId = Date.now() + Math.random(); window.igcRunId = runId;
   const cancelled = () => window.igStop || window.igcRunId !== runId;
 
-  /* ----- The box at the top right. It's in a shadow root, so Instagram's own styles can't change how it looks. ----- */
+  /* ----- The box in the middle of the page. It's in a shadow root, so Instagram's own styles can't change how it looks. ----- */
   const old = document.getElementById('igc-panel'); if (old) old.remove();
   const host = document.createElement('div');
   host.id = 'igc-panel';
-  host.style.cssText = 'all:initial!important;position:fixed!important;top:12px!important;right:12px!important;z-index:2147483647!important';
+  host.style.cssText = 'all:initial!important;position:fixed!important;z-index:2147483647!important';
   const root = host.attachShadow({ mode: 'open' });
   const css = new CSSStyleSheet();
   css.replaceSync(`
     .box{--bg:#fff;--soft:#f4f3f8;--ink:#17161d;--mute:#62606e;--line:#dddbe6;--accent:#5b4be6;--ok:#137a4b;--warn:#8f5a00;--bad:#c02525;color-scheme:light;
-      box-sizing:border-box;width:340px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow:auto;padding:14px 16px 16px;background:var(--bg);color:var(--ink);
-      border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.35);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;text-align:left}
+      position:relative;display:flex;flex-direction:column;width:480px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);background:var(--bg);color:var(--ink);
+      border:1px solid var(--line);border-radius:16px;box-shadow:0 16px 60px rgba(0,0,0,.45);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;text-align:left}
     .box.dark{--bg:#1c1b22;--soft:#28262f;--ink:#f3f2f7;--mute:#aeabba;--line:#3b3845;--accent:#a79dff;--ok:#5fd39b;--warn:#f0b454;--bad:#ff8585;color-scheme:dark}
     *{box-sizing:border-box} [hidden]{display:none!important}
-    .top{display:flex;align-items:center;gap:8px} .top b{font-size:15px}
+    .top{display:flex;align-items:center;gap:8px;padding:14px 18px 12px;border-bottom:1px solid var(--line);cursor:move;user-select:none;touch-action:none} .top b{font-size:16px}
+    .body{display:flex;flex-direction:column;flex:1;min-height:0;overflow:auto;padding:14px 18px 18px} .body>*{flex:none}
     #igc-state{padding:1px 9px;border-radius:99px;background:var(--soft);color:var(--mute);font-size:12px;font-weight:600}
     .run #igc-state{color:var(--accent)} .ok #igc-state,.ok #igc-status{color:var(--ok)} .bad #igc-state,.bad #igc-status{color:var(--bad)}
     #igc-close{margin:-4px -6px -4px auto;width:30px;height:30px;border:0;border-radius:8px;background:none;color:var(--mute);font:20px/1 system-ui;cursor:pointer}
     #igc-close:hover{background:var(--soft);color:var(--ink)}
-    #igc-status{margin:10px 0 0;font-weight:600;overflow-wrap:anywhere} #igc-hint{margin:3px 0 0;color:var(--mute);font-size:13px}
+    #igc-status{margin:0;font-size:16px;font-weight:600;overflow-wrap:anywhere} #igc-hint{margin:3px 0 0;color:var(--mute);font-size:14px}
     .bar{height:6px;margin:12px 0 6px;border-radius:9px;background:var(--soft);overflow:hidden} #igc-fill{height:100%;width:0;border-radius:9px;background:var(--accent);transition:width .3s}
-    .meta{display:flex;justify-content:space-between;gap:8px;color:var(--mute);font-size:12.5px;font-variant-numeric:tabular-nums}
+    .meta{display:flex;justify-content:space-between;gap:8px;color:var(--mute);font-size:13.5px;font-variant-numeric:tabular-nums}
     .act{display:block;width:100%;margin-top:12px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:600 14px system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer}
     .act:hover{background:var(--soft)} .act.main{border-color:transparent;background:#5b4be6;color:#fff} .act.main:hover{background:#4a3bd0} .act:disabled{opacity:.6;cursor:default}
     :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-    textarea{display:block;width:100%;height:84px;margin-top:8px;padding:8px 10px;resize:vertical;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--ink);font:12.5px/1.5 ui-monospace,Consolas,monospace}
-    details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px} summary{color:var(--mute);font-size:13px;font-weight:600;cursor:pointer}
-    ol{max-height:210px;margin:6px 0 0;padding:0;overflow:auto;list-style:none}
-    li{display:grid;grid-template-columns:16px 1fr auto;gap:0 6px;padding:5px 4px 5px 0;font-size:13px} li+li{border-top:1px solid var(--line)}
-    li a{color:var(--ink);font-weight:600;text-decoration:none;overflow-wrap:anywhere} li a:hover{text-decoration:underline} li time{color:var(--mute);font-size:12px} li span{grid-column:2/4;color:var(--mute);font-size:12.5px}
-    li i{font-style:normal;font-weight:700;color:var(--accent)} li.ok i{color:var(--ok)} li.skip i{color:var(--warn)} li.bad i{color:var(--bad)}`);
+    textarea{display:block;width:100%;height:84px;margin-top:8px;padding:8px 10px;resize:vertical;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--ink);font:13px/1.5 ui-monospace,Consolas,monospace}
+    #igc-activity{flex:1 0 150px;display:flex;flex-direction:column;min-height:0;margin-top:14px;border-top:1px solid var(--line);padding-top:10px} h2{margin:0 0 4px;color:var(--mute);font-size:13.5px;font-weight:600}
+    ol{flex:1 1 0;min-height:0;margin:0;padding:0;overflow:auto;list-style:none;container-type:inline-size}
+    li{display:grid;grid-template-columns:16px 1fr auto;gap:0 8px;padding:6px 6px 6px 0;font-size:14px} li+li{border-top:1px solid var(--line)}
+    li a{color:var(--ink);font-weight:600;text-decoration:none;overflow-wrap:anywhere} li a:hover{text-decoration:underline} li time{color:var(--mute);font-size:12.5px} li span{grid-column:2/4;color:var(--mute);font-size:13.5px}
+    @container (min-width:560px){li{grid-template-columns:16px minmax(0,2fr) minmax(0,3fr) auto} li span{grid-area:1/3} li time{grid-area:1/4}}
+    li i{font-style:normal;font-weight:700;color:var(--accent)} li.ok i{color:var(--ok)} li.skip i{color:var(--warn)} li.bad i{color:var(--bad)}
+    [data-dir]{position:absolute;touch-action:none;user-select:none} [data-dir=n],[data-dir=s]{left:10px;right:10px;height:10px;cursor:ns-resize} [data-dir=e],[data-dir=w]{top:10px;bottom:10px;width:10px;cursor:ew-resize}
+    [data-dir=ne],[data-dir=sw]{width:20px;height:20px;cursor:nesw-resize} [data-dir=nw],[data-dir=se]{width:20px;height:20px;cursor:nwse-resize}
+    [data-dir^=n]{top:-6px} [data-dir^=s]{bottom:-6px} [data-dir$=e]{right:-6px} [data-dir$=w]{left:-6px}
+    [data-dir=se]::after{content:"";position:absolute;right:10px;bottom:10px;width:8px;height:8px;border:solid var(--mute);border-width:0 2px 2px 0;border-radius:0 0 4px 0}`);
   root.adoptedStyleSheets = [css];
   root.innerHTML = `<section class="box" aria-label="IG Cleanup">
-    <div class="top"><b>IG Cleanup</b><span id="igc-state">Ready</span><button id="igc-close" aria-label="Close" title="Close">×</button></div>
+    <div class="top" title="Drag to move"><b>IG Cleanup</b><span id="igc-state">Ready</span><button id="igc-close" aria-label="Close" title="Close">×</button></div>
+    <div class="body">
     <p id="igc-status" role="status"></p><p id="igc-hint"></p>
     <div id="igc-progress" hidden><div class="bar"><div id="igc-fill"></div></div><div class="meta"><span id="igc-counts"></span><span id="igc-left"></span></div></div>
     <button class="act main" id="igc-start">Start</button><button class="act" id="igc-stop" hidden>Stop</button>
     <button class="act main" id="igc-copy" hidden>Copy list</button><textarea id="igc-done" readonly hidden aria-label="Finished usernames"></textarea>
-    <details id="igc-activity" open hidden><summary>Activity</summary><ol id="igc-log"></ol></details></section>`;
+    <div id="igc-activity" hidden><h2>Activity</h2><ol id="igc-log"></ol></div>
+    </div>${['n', 's', 'e', 'w', 'ne', 'nw', 'sw', 'se'].map(d => `<div data-dir="${d}"></div>`).join('')}</section>`;
   const el = id => root.getElementById('igc-' + id), box = root.querySelector('.box');
   // Match Instagram's light or dark mode
   const bg = [document.body, document.documentElement].map(e => (getComputedStyle(e).backgroundColor.match(/[\d.]+/g) || []).map(Number)).find(c => c.length >= 3 && c[3] !== 0);
   if (bg ? (bg[0] * 3 + bg[1] * 6 + bg[2]) / 10 < 128 : matchMedia('(prefers-color-scheme: dark)').matches) box.classList.add('dark');
   document.body.appendChild(host);
+
+  // Drag the top bar to move the box, or an edge or corner to resize it. Until you do, it stays in the middle.
+  const GAP = 8, MIN_W = 300, MIN_H = 200;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
+  const pageW = () => document.documentElement.clientWidth, pageH = () => window.innerHeight;
+  let moved = false;
+  function place(x, y){
+    host.style.setProperty('left', clamp(x, GAP, Math.max(GAP, pageW() - box.offsetWidth - GAP)) + 'px', 'important');
+    host.style.setProperty('top', clamp(y, GAP, Math.max(GAP, pageH() - box.offsetHeight - GAP)) + 'px', 'important');
+  }
+  function settle(){
+    const at = box.getBoundingClientRect();
+    if (moved) place(at.left, at.top); else place((pageW() - at.width) / 2, (pageH() - at.height) / 2);
+  }
+  window.addEventListener('resize', function onResize(){ if (host.isConnected) settle(); else window.removeEventListener('resize', onResize); });
+  box.addEventListener('pointerdown', e => {
+    const dir = e.target.dataset.dir || (e.target.closest('.top') && !e.target.closest('button') ? 'move' : '');
+    if (!dir || e.button) return;
+    const grip = e.target, at = box.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
+    grip.setPointerCapture(e.pointerId);
+    grip.onpointermove = m => {
+      const dx = m.clientX - x0, dy = m.clientY - y0;
+      let { left, top, right, bottom } = at;
+      moved = true;
+      if (dir === 'move') return place(left + dx, top + dy);
+      if (/e$/.test(dir)) right = clamp(right + dx, left + MIN_W, pageW() - GAP);
+      if (/w$/.test(dir)) left = clamp(left + dx, GAP, right - MIN_W);
+      if (/^s/.test(dir)) bottom = clamp(bottom + dy, top + MIN_H, pageH() - GAP);
+      if (/^n/.test(dir)) top = clamp(top + dy, GAP, bottom - MIN_H);
+      if (/[ew]$/.test(dir)) box.style.width = right - left + 'px';
+      if (/^[ns]/.test(dir)) box.style.height = bottom - top + 'px';
+      place(left, top);
+    };
+    grip.onpointerup = grip.onpointercancel = () => { grip.onpointermove = null; };
+  });
 
   const plural = n => n + ' account' + (n === 1 ? '' : 's');
   // Rough time left: the average pause plus about 6 seconds of clicking per account
@@ -1205,18 +1248,22 @@ async function igRunner(USERS, MIN, MAX, LIMIT){
     setTimeout(() => el('copy').textContent = 'Copy list', 3000);
   };
   say(plural(total) + ' ready to remove', 'Takes ' + time(total) + '. A small window will open and do the work. Keep it and this tab open.');
+  settle();
 
   // The window must be opened from a real click, or the browser blocks it.
   let w = null;
   while (!w){
     await new Promise(res => el('start').onclick = res);
-    w = window.open('about:blank', 'igc_worker', 'width=480,height=760,left=40,top=40');
-    if (!w){ mode('bad', 'Blocked'); say('Your browser blocked the small window', 'Click the blocked pop-up icon in the address bar, allow pop-ups for instagram.com, then click Start again.'); }
+    // On the right of the screen, so it doesn't cover this box
+    w = window.open('about:blank', 'igc_worker', 'width=480,height=760,top=40,left=' + Math.max(0, (screen.availLeft || 0) + screen.availWidth - 500));
+    if (!w){ mode('bad', 'Blocked'); say('Your browser blocked the small window', 'Click the blocked pop-up icon in the address bar, allow pop-ups for instagram.com, then click Start again.'); settle(); }
   }
   mode('run', 'Running');
   el('status').setAttribute('aria-live', 'off'); // it changes every second now; screen readers get the end result
   el('start').hidden = el('close').hidden = true;
   el('stop').hidden = el('progress').hidden = el('activity').hidden = false;
+  box.style.height = Math.max(420, parseFloat(box.style.height) || 640) + 'px'; // room for the activity list
+  settle();
   progress();
 
   function findBtn(doc, labels, root){
