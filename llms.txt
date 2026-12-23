@@ -14,7 +14,7 @@
 - Lists follow requests you sent that are still pending, so you can cancel them
 - Shows your fans (people who follow you that you don't follow back)
 - Lets you mark accounts to keep, so they're never removed
-- Generates a small script that unfollows or cancels requests in your own logged-in Instagram tab, about 50 per run, with random pauses, and stops if Instagram shows "Try Again Later"
+- Generates a small script that unfollows or cancels requests in your own logged-in Instagram tab, about 50 per run, with random pauses, and stops if Instagram shows "Try Again Later". A box on Instagram shows live progress, with buttons to skip an account, pause or stop
 
 ## How it works
 

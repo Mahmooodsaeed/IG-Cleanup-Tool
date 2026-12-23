@@ -1,19 +1,32 @@
 {
-  "name": "instagram-cleanup-tool",
-  "version": "1.0.0",
+  "name": "ig-cleanup-tool",
+  "version": "1.1.0",
   "private": true,
-  "description": "Clean up your Instagram following list and cancel old follow requests. Runs entirely in your browser.",
-  "license": "MIT",
+  "description": "See who doesn't follow you back on Instagram, cancel old follow requests and unfollow in safe, slow batches. Runs entirely in your browser.",
+  "keywords": [
+    "instagram",
+    "unfollow",
+    "unfollowers",
+    "not-following-back",
+    "follow-requests",
+    "privacy-first",
+    "vanilla-js"
+  ],
+  "homepage": "https://mahmooodsaeed.github.io/IG-Cleanup-Tool/",
+  "bugs": "https://github.com/Mahmooodsaeed/IG-Cleanup-Tool/issues",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Mahmooodsaeed/IG-Cleanup-Tool.git"
+    "url": "git+https://github.com/Mahmooodsaeed/IG-Cleanup-Tool.git"
   },
+  "license": "MIT",
+  "author": "Mahmood Saeed",
   "type": "module",
   "engines": {
     "node": ">=20.15"
   },
   "scripts": {
-    "test": "node tests/e2e.mjs"
+    "test": "node tests/e2e.mjs",
+    "screenshots": "node tools/screenshots.mjs"
   },
   "devDependencies": {
     "playwright": "^1.47.0"

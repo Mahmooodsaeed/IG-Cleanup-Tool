@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="2 0 60 64" width="128" height="136" role="img"><title>IG Cleanup</title>
+<style>.bot-arm,.bot-eyes,.bot-antenna{transform-box:view-box}.bot-arm{transform-origin:44px 42px;transform:rotate(48deg);animation:wave 6s ease-in-out infinite}.bot-eyes{transform-origin:30px 23px;animation:blink 4.2s infinite}.bot-antenna{transform-origin:30px 12px;animation:bob 3s ease-in-out infinite}@keyframes wave{0%,40%,100%{transform:rotate(48deg)}6%,18%{transform:rotate(28deg)}12%,24%{transform:rotate(62deg)}30%{transform:rotate(34deg)}}@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}@keyframes bob{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}@media (prefers-reduced-motion:reduce){.bot-arm,.bot-eyes,.bot-antenna{animation:none}}</style>
+<defs>
+<radialGradient id="botBody" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#a79dff"/><stop offset=".55" stop-color="#6d5dfc"/><stop offset="1" stop-color="#4331c9"/></radialGradient>
+<radialGradient id="botHead" cx="32%" cy="25%" r="85%"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#e9e6ff"/><stop offset="1" stop-color="#b9b1f5"/></radialGradient>
+<linearGradient id="botScreen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2550"/><stop offset="1" stop-color="#15122e"/></linearGradient>
+<radialGradient id="botGlow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#ffffff"/><stop offset=".45" stop-color="#8ff3ff"/><stop offset="1" stop-color="#34c6ff" stop-opacity="0"/></radialGradient>
+<radialGradient id="botBulb" cx="35%" cy="30%" r="70%"><stop offset="0" stop-color="#fff6d6"/><stop offset=".5" stop-color="#ffb84d"/><stop offset="1" stop-color="#f07b1d"/></radialGradient>
+<linearGradient id="botLimb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8b7dff"/><stop offset="1" stop-color="#5443e8"/></linearGradient>
+</defs>
+<ellipse cx="32" cy="61" rx="15" ry="2.4" fill="#000" opacity=".14"/>
+<rect x="11.5" y="40" width="6" height="13" rx="3" fill="url(#botLimb)" transform="rotate(12 14.5 41)"/>
+<circle cx="12.6" cy="53.4" r="3.4" fill="url(#botHead)"/>
+<rect x="17" y="37" width="30" height="21" rx="9" fill="url(#botBody)"/>
+<path d="M21 41.5c2-2 5-2.8 9-2.8" stroke="#fff" stroke-opacity=".45" stroke-width="2" stroke-linecap="round" fill="none"/>
+<circle cx="32" cy="48" r="3.4" fill="#2a2550"/>
+<circle cx="32" cy="48" r="2" fill="#8ff3ff"/>
+<rect x="28" y="33" width="8" height="5" rx="2" fill="#4331c9"/>
+<g class="bot-antenna">
+<rect x="31" y="5.5" width="2" height="7" rx="1" fill="#4331c9"/>
+<circle cx="32" cy="5" r="3.3" fill="url(#botBulb)"/>
+</g>
+<rect x="8.5" y="18" width="5" height="10" rx="2.5" fill="url(#botBody)"/>
+<rect x="50.5" y="18" width="5" height="10" rx="2.5" fill="url(#botBody)"/>
+<rect x="11" y="11" width="42" height="24" rx="11" fill="url(#botHead)"/>
+<path d="M17 16.5c3-2.6 8-3.5 13-3.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+<rect x="16" y="16" width="32" height="15" rx="7.5" fill="url(#botScreen)"/>
+<g class="bot-eyes">
+<circle cx="25" cy="23" r="4.2" fill="url(#botGlow)" opacity=".7"/>
+<circle cx="39" cy="23" r="4.2" fill="url(#botGlow)" opacity=".7"/>
+<ellipse cx="25" cy="23" rx="2.1" ry="2.5" fill="#dffbff"/>
+<ellipse cx="39" cy="23" rx="2.1" ry="2.5" fill="#dffbff"/>
+</g>
+<path d="M28.5 27.3q3.5 2.4 7 0" stroke="#8ff3ff" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+<circle cx="20" cy="27.3" r="1.6" fill="#ff8fb1" opacity=".55"/>
+<circle cx="44" cy="27.3" r="1.6" fill="#ff8fb1" opacity=".55"/>
+<g class="bot-arm">
+<rect x="43" y="28" width="6" height="15" rx="3" fill="url(#botLimb)"/>
+<circle cx="46" cy="26.5" r="3.8" fill="url(#botHead)"/>
+</g>
+</svg>
