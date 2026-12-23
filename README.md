@@ -13,7 +13,7 @@ IG Cleanup is a single web page. You open Instagram's official data export in it
 - **Finds who doesn't follow you back.** Compares your following and followers lists.
 - **Finds old follow requests.** Lists every request you sent to a private account that was never accepted, even from years ago.
 - **Unfollows or cancels in safe batches.** Opens each profile and clicks **Requested → Unfollow** or **Following → Unfollow**, with random pauses so it behaves like a person.
-- **Remembers your progress.** Mark accounts to *Keep* (never removed) or *Done*. Everything is saved in your browser, so you can do a few batches a day. If you refresh Instagram during a run, paste the same script again and it carries on.
+- **Remembers your progress.** Mark accounts to *Keep* (never removed) or *Done*, and undo it if you change your mind. When you come back, your lists are the first thing you see. Everything is saved in your browser, so you can do a few batches a day. If you refresh Instagram during a run, paste the same script again and it carries on.
 - **Private by design.** The browser blocks the page from connecting to the internet, and it never asks for your password.
 
 ## How to use it
@@ -163,6 +163,7 @@ The end-to-end test (Node.js 20.15 or newer):
 - builds a realistic export ZIP (split follower files in any order, plus unrelated files) and checks it's read correctly
 - opens HTML-only, broken and partly damaged ZIPs and checks that lists you already loaded aren't lost
 - runs the script on awkward profiles: suggested accounts with the same buttons, a bio that says "Try Again Later", slow pages, deleted accounts, a real block, the Skip, Pause and Stop buttons, a closed window and a refresh in the middle of a run
+- checks Undo, keyboard use and what a returning visitor sees
 - fails if the page makes any network request
 
 ```bash

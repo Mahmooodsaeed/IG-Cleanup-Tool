@@ -193,7 +193,7 @@ button{font:inherit;color:inherit}
 
 /* Steps */
 .steps{margin:28px 0 40px;display:flex;flex-direction:column;gap:16px}
-.step{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}
+.step{scroll-margin-top:76px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}
 .step-h{display:flex;gap:14px;align-items:flex-start;padding:20px 22px 4px}
 .num{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;background:var(--accent-soft);color:var(--accent-text)}
 .step.is-done .num{background:var(--ok);color:#fff}
@@ -201,6 +201,19 @@ button{font:inherit;color:inherit}
 .step .lede{margin:0;color:var(--ink-2);font-size:14.5px}
 .step-b{padding:14px 22px 22px 68px}
 @media (max-width:640px){.step-b{padding:12px 16px 18px}.step-h{padding:18px 16px 2px}}
+/* A finished step shrinks to one line */
+.step-h .fold-btn{margin-left:auto;flex:none}
+.fold-note{display:none;margin:0;color:var(--ink-2);font-size:14px}
+.step.folded .step-b,.step.folded .lede{display:none}
+.step.folded .fold-note{display:block}
+.step.folded .step-h{padding-top:12px;padding-bottom:12px}
+.step.folded h2{font-size:16px;margin-top:0;margin-bottom:0}
+@media (max-width:640px){.step.folded .step-h{gap:10px;padding:12px 14px}}
+/* Coming back with saved lists: a smaller intro */
+.returning .hero{padding:26px 0 0}
+.returning .hero h1{font-size:24px;margin:0}
+.returning .hero p,.returning .facts{display:none}
+.returning .steps{margin-top:18px}
 .step.locked .step-b{filter:grayscale(1);pointer-events:none;user-select:none}
 .locked-note{display:none;font-size:13px;color:var(--mute);margin:6px 0 0}
 .step.locked .locked-note{display:block}
@@ -317,7 +330,8 @@ input[type=number]{width:80px}
 .tags{display:flex;gap:6px;align-items:center}
 .tag{font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 8px}
 .tag.keep{background:var(--accent-soft);color:var(--accent-text)}
-.tag.done{background:var(--ok-soft);color:var(--ok)}
+.tag.done{background:var(--ok-soft);color:var(--ok);border:0;font-family:inherit;line-height:1.5;cursor:pointer}
+.tag.done:hover{text-decoration:line-through}
 .keep-btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:4px 9px;font-size:12.5px;font-weight:600;cursor:pointer;color:var(--ink-2)}
 .keep-btn:hover{border-color:var(--mute);color:var(--ink)}
 .keep-btn.on{background:var(--accent-soft);border-color:transparent;color:var(--accent-text)}
@@ -390,8 +404,11 @@ footer p{margin:0 auto;max-width:640px;line-height:1.6}
 .coffee a:hover{text-decoration:none;background:var(--accent-text)}
 .coffee svg{flex:none}
 
-.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.25);transition:all .2s;z-index:50;pointer-events:none;max-width:calc(100% - 32px)}
-.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.25);transition:opacity .2s,transform .2s,visibility 0s .2s;z-index:50;pointer-events:none;visibility:hidden;width:max-content;max-width:calc(100% - 32px)}
+.toast.show{opacity:1;visibility:visible;transform:translate(-50%,0);transition-delay:0s}
+.toast.has-undo{display:flex;align-items:center;gap:14px;padding:8px 8px 8px 16px}
+.toast.has-undo.show{pointer-events:auto}
+.toast button{border:0;border-radius:8px;padding:7px 14px;background:var(--accent);color:var(--accent-ink);font:inherit;cursor:pointer}
 .hidden{display:none !important}
 .muted{color:var(--mute)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -481,8 +498,9 @@ footer p{margin:0 auto;max-width:640px;line-height:1.6}
       <div class="step-h"><div class="num">1</div><div>
         <h2>Ask Instagram for your follower lists</h2>
         <p class="lede">Instagram lets anyone download a copy of their own data. You only need the "Followers and following" part. It's free and takes a few minutes.</p>
-      </div></div>
-      <div class="step-b">
+        <p class="fold-note">You only need this again when you want a fresh export.</p>
+      </div><button class="btn sm fold-btn hidden" id="fold1" aria-controls="step1b">Show how</button></div>
+      <div class="step-b" id="step1b">
         <ol class="howto">
           <li>Open Instagram (the app or instagram.com) and go to your <b>profile</b>.</li>
           <li>Open the menu and go to:<br>
@@ -516,8 +534,9 @@ footer p{margin:0 auto;max-width:640px;line-height:1.6}
       <div class="step-h"><div class="num">2</div><div>
         <h2>Open the file here</h2>
         <p class="lede">Drop in the ZIP exactly as Instagram gave it to you. You don't need to unzip it. It's read on your computer only.</p>
-      </div></div>
-      <div class="step-b">
+        <p class="fold-note" id="loadedNote"></p>
+      </div><button class="btn sm fold-btn hidden" id="fold2" aria-controls="step2b">Change file</button></div>
+      <div class="step-b" id="step2b">
         <div class="drop" id="drop">
           <div class="drop-ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg></div>
           <p class="big">Drag your Instagram ZIP here</p>
@@ -582,7 +601,7 @@ footer p{margin:0 auto;max-width:640px;line-height:1.6}
             <label class="cb" title="Select everything in this list"><input type="checkbox" id="selAllBox" aria-label="Select all in this list"></label>
             <div>Account</div><div class="h-date">Since</div><div></div>
           </div>
-          <div class="rows" id="rows"></div>
+          <div class="rows" id="rows" tabindex="-1"></div>
         </div>
 
         <div class="selbar" id="selbar">
@@ -599,6 +618,7 @@ footer p{margin:0 auto;max-width:640px;line-height:1.6}
           <ul>
             <li><b>Keep</b> protects an account, such as a celebrity, brand or friend you want to keep following even though they don't follow you back. Kept accounts are never included in a cleanup run.</li>
             <li><b>Done</b> means the account has been handled. The tool hides it so you can pick up where you left off next time.</li>
+            <li>Changed your mind? Click <b>Undo</b> in the message that pops up. Later, untick <b>Hide kept</b> or <b>Hide done</b> and click the account's <b>Kept</b> or <b>Done</b> label to remove it.</li>
             <li>Both are saved in this browser on this computer, along with your loaded lists, so you can close the page and come back tomorrow.</li>
           </ul>
         </div></details>
@@ -632,7 +652,7 @@ footer p{margin:0 auto;max-width:640px;line-height:1.6}
           </button>
         </div>
 
-        <details class="script-box" id="scriptBox" open>
+        <details class="script-box" id="scriptBox">
           <summary>The script <span class="muted">(read it before you run it, if you like)</span></summary>
           <div class="sb-in">
             <p class="muted">This is exactly what gets copied. It only opens the profiles listed at the bottom and clicks Unfollow, and it doesn't send anything anywhere. Drag the bottom-right corner to make the box taller.</p>
@@ -742,7 +762,7 @@ footer p{margin:0 auto;max-width:640px;line-height:1.6}
   </div>
 </footer>
 
-<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button id="toastUndo" class="hidden">Undo</button></div>
 
 <script>
 (() => {
@@ -755,12 +775,26 @@ const LS = {
   del(k){ try { localStorage.removeItem(k); } catch {} }
 };
 let toastT, toastHeld = 0;
-// hold: keep a warning up this long (ms) and don't let ordinary messages replace it.
-function toast(msg, hold = 0){
+// hold: keep a warning up this long (ms) and don't let ordinary messages replace it. undo: adds an Undo button that runs this.
+function toast(msg, { hold = 0, undo = null } = {}){
   if (Date.now() < toastHeld) return;
   toastHeld = Date.now() + hold;
-  const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), hold || 2600);
+  const t = $('toast'), bar = $('selbar').getBoundingClientRect();
+  $('toastMsg').textContent = msg;
+  $('toastUndo').classList.toggle('hidden', !undo); $('toastUndo').onclick = undo;
+  t.classList.toggle('has-undo', !!undo);
+  t.style.bottom = bar.height && bar.top < innerHeight && bar.bottom > innerHeight - 90 ? innerHeight - bar.top + 10 + 'px' : ''; // don't cover the selection bar
+  t.classList.add('show');
+  hideToast(hold || (undo ? 6000 : 2600));
 }
+function hideToast(after){
+  clearTimeout(toastT);
+  if (after) toastT = setTimeout(hideToast, after);
+  else { $('toast').classList.remove('show'); $('toastUndo').onclick = null; }
+}
+// Leave the message up while the mouse is on it
+$('toast').addEventListener('mouseenter', () => clearTimeout(toastT));
+$('toast').addEventListener('mouseleave', () => hideToast(2600));
 
 /* ---------- Theme ---------- */
 const savedTheme = LS.get('igc_theme', null);
@@ -778,7 +812,18 @@ let selected = new Set(), tab = 'notBack', shown = 200, isDemo = false;
 function saveMarks(){
   if (isDemo) return;
   const saved = [LS.set('igc_keep', [...keep]), LS.set('igc_done', [...done])];
-  if (saved.includes(false)) toast("Couldn't save your Keep/Done marks: this browser's storage is full or turned off. They'll be lost when you close the page.", 7000);
+  if (saved.includes(false)) toast("Couldn't save your Keep/Done marks: this browser's storage is full or turned off. They'll be lost when you close the page.", { hold: 7000 });
+}
+// Changes Keep/Done marks, says what happened, and lets you undo it.
+function mark(change, msg, onUndo){
+  const was = { keep: new Set(keep), done: new Set(done), selected: new Set(selected), tab };
+  change(); saveMarks(); render();
+  toast(msg, { undo: () => {
+    keep = was.keep; done = was.done;
+    if (tab === was.tab) was.selected.forEach(u => selected.add(u));
+    if (onUndo) onUndo();
+    saveMarks(); render(); $('rows').focus({ preventScroll: true }); toast('Undone');
+  } });
 }
 function saveData(){
   return LS.set('igc_data', { savedAt: Date.now(), following: [...following], followers: [...followers], pending: [...pending] });
@@ -926,7 +971,7 @@ async function load(files){
   if (!added){
     if (!report.length) report.push('✗ No follower, following or request lists found. Make sure the export was made in JSON format and includes "Followers and following".');
     if (following.size || followers.size || pending.size) report.push('• Nothing was loaded, so the lists you had open are unchanged.');
-    showReport();
+    showReport(); fold('step2', false); goTo('step2', 'nearest');
     return;
   }
   // If part of a list couldn't be read, an older complete copy is better than a new one with people missing.
@@ -937,8 +982,26 @@ async function load(files){
   if (isDemo) leaveDemo();
   ({ following, followers, pending } = next);
   if (!saveData()) report.push('✗ You can use these lists now, but this browser couldn\'t save them (its storage is full or turned off). You\'ll need to open the file again next time.');
+  openedAt = Date.now();
   showReport();
   afterLoad();
+  // All good: on to the lists. Otherwise stay here, so the problem is seen.
+  if (following.size && followers.size && report.every(r => r[0] === '✓')){ fold('step1', true); fold('step2', true); goTo('step3'); }
+  else { fold('step2', false); goTo('step2', 'nearest'); }
+}
+/* A finished step shrinks to one line, so your lists are the first thing you see when you come back. */
+let openedAt = 0;
+function fold(id, on){
+  const btn = $(id).querySelector('.fold-btn');
+  $(id).classList.toggle('folded', on);
+  btn.setAttribute('aria-expanded', !on);
+  btn.textContent = !on ? 'Hide' : id === 'step1' ? 'Show how' : isDemo ? 'Close sample data' : 'Change file';
+}
+$('fold1').onclick = () => fold('step1', !$('step1').classList.contains('folded'));
+$('fold2').onclick = () => { if (isDemo) exitDemo(); else fold('step2', !$('step2').classList.contains('folded')); };
+function goTo(id, block = 'start'){
+  $(id).scrollIntoView({ block, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  const h = $(id).querySelector('h2'); h.tabIndex = -1; h.focus({ preventScroll: true }); // so the keyboard and screen readers follow
 }
 function showReport(extra){
   const lines = report.map(r => {
@@ -947,9 +1010,10 @@ function showReport(extra){
   }).join('');
   $('fileLines').innerHTML = (extra || '') + lines;
   const missing = [!following.size && '<code>following.json</code>', !followers.size && '<code>followers_1.json</code>'].filter(Boolean);
-  $('loadedBar').innerHTML =
-    `<span><b>${following.size.toLocaleString()}</b> following · <b>${followers.size.toLocaleString()}</b> followers · <b>${pending.size.toLocaleString()}</b> pending requests</span>` +
-    (missing.length && !isDemo ? `<span class="muted">Still missing: ${missing.join(', ')}</span>` : '') +
+  const counts = `<span><b>${following.size.toLocaleString()}</b> following · <b>${followers.size.toLocaleString()}</b> followers · <b>${pending.size.toLocaleString()}</b> pending requests</span>`;
+  const gaps = missing.length && !isDemo ? `<span class="muted">Still missing: ${missing.join(', ')}</span>` : '';
+  $('loadedNote').innerHTML = (isDemo ? 'Sample data: ' : '') + counts + (gaps ? ' · ' + gaps : '') + (openedAt && !isDemo ? ` · opened ${esc(new Date(openedAt).toLocaleDateString(undefined, { dateStyle: 'medium' }))}` : '');
+  $('loadedBar').innerHTML = counts + gaps +
     '<span class="spacer"></span><button class="btn sm ghost danger" id="clearData">Clear loaded lists</button>';
   $('loadReport').classList.add('show');
   $('clearData').textContent = isDemo ? 'Close sample data' : 'Clear loaded lists';
@@ -965,7 +1029,10 @@ function lock(id, on){ $(id).classList.toggle('locked', on); $(id).querySelector
 function afterLoad(){
   const has = following.size || followers.size || pending.size;
   lock('step3', !has); lock('step5', !has);
-  $('step2').classList.toggle('is-done', !!has);
+  $('step1').classList.toggle('is-done', !!has); $('step2').classList.toggle('is-done', !!has);
+  document.querySelectorAll('.fold-btn').forEach(b => b.classList.toggle('hidden', !has));
+  if (!has){ fold('step1', false); fold('step2', false); document.body.classList.remove('returning'); }
+  if ($('toastUndo').onclick) hideToast(); // the marks it would bring back belong to other lists
   if (has){
     if (!TABS[tab].list().length) tab = Object.keys(TABS).find(k => TABS[k].act && TABS[k].list().length) || tab;
   }
@@ -993,7 +1060,19 @@ const PALETTE = ['#6d5dfc','#e0527d','#f08a24','#1fa971','#2f86eb','#b453d9','#d
 const avColor = u => { let h = 0; for (const c of u) h = (h * 31 + c.charCodeAt(0)) >>> 0; return PALETTE[h % PALETTE.length]; };
 const fmtDate = ts => ts ? new Date(ts * 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '';
 
+// Redrawing the list replaces its buttons. This puts the keyboard back on the same one, or on the next account if that one is now hidden.
+function rememberFocus(){
+  const at = document.activeElement, area = at && at.closest('#rows, #tabs');
+  const attr = area && ['data-u', 'data-k', 'data-d', 'data-t'].find(n => at.hasAttribute(n));
+  if (!attr) return () => {};
+  const find = n => [...area.querySelectorAll(`[${n}]`)], i = find(attr).indexOf(at), id = at.getAttribute(attr);
+  return () => {
+    const same = find(attr), is = n => e => e.getAttribute(n) === id;
+    (same.find(is(attr)) || find('data-k').find(is('data-k')) || same[Math.min(i, same.length - 1)] || $('rows')).focus({ preventScroll: true });
+  };
+}
 function render(){
+  const refocus = rememberFocus();
   const nb = TABS.notBack.list().length;
   $('stats').innerHTML = [
     [following.size, 'Following'], [followers.size, 'Followers'],
@@ -1022,12 +1101,12 @@ function render(){
       <div class="who"><span class="av" style="background:${avColor(u)}">${esc(u.replace(/[^a-z0-9]/g, '')[0] || '?')}</span>
         <a class="handle" href="https://www.instagram.com/${encodeURIComponent(u)}/" target="_blank" rel="noopener noreferrer" title="Open profile on Instagram">@${esc(u)}</a></div>
       <div class="date">${fmtDate(ts)}</div>
-      <div class="tags">${d ? '<span class="tag done">Done</span>' : ''}
-        <button class="keep-btn${k ? ' on' : ''}" data-k="${esc(u)}" title="${k ? 'Stop protecting this account' : 'Never remove this account'}">${k ? '★ Kept' : '☆ Keep'}</button></div>
+      <div class="tags">${d ? `<button class="tag done" data-d="${esc(u)}" aria-label="Done: remove this mark from ${esc(u)}" title="Remove the Done mark">Done</button>` : ''}
+        <button class="keep-btn${k ? ' on' : ''}" data-k="${esc(u)}" aria-pressed="${k}" aria-label="Keep ${esc(u)}" title="${k ? 'Stop protecting this account' : 'Never remove this account'}">${k ? '★ Kept' : '☆ Keep'}</button></div>
     </div>`;
   }).join('') + (rows.length > shown ? `<div class="more"><button class="btn sm" id="showMore">Show more (${(rows.length - shown).toLocaleString()} left)</button></div>` : '')
   : `<div class="empty">${TABS[tab].list().length ? 'Nothing matches. Try clearing the search, or untick "Hide kept" / "Hide done".' : 'This list is empty.'}</div>`;
-  if ($('showMore')) $('showMore').onclick = () => { shown += 500; render(); };
+  if ($('showMore')) $('showMore').onclick = () => { const n = shown; shown += 500; render(); $('rows').children[n].querySelector('a').focus({ preventScroll: true }); };
 
   const selectable = rows.filter(([u]) => !keep.has(u) && !done.has(u));
   const box = $('selAllBox');
@@ -1035,6 +1114,7 @@ function render(){
   box.checked = act && selectable.length > 0 && selectable.every(([u]) => selected.has(u));
   box.indeterminate = !box.checked && selectable.some(([u]) => selected.has(u));
   updateSel();
+  refocus();
 }
 function updateSel(){
   const n = selected.size;
@@ -1062,9 +1142,10 @@ $('rows').addEventListener('change', e => {
   render();
 });
 $('rows').addEventListener('click', e => {
-  const k = e.target.closest('[data-k]')?.dataset.k; if (!k) return;
-  if (keep.has(k)) keep.delete(k); else { keep.add(k); selected.delete(k); }
-  saveMarks(); render();
+  const k = e.target.closest('[data-k]')?.dataset.k, d = e.target.closest('[data-d]')?.dataset.d;
+  if (d) mark(() => done.delete(d), `@${d} is no longer marked as done`);
+  else if (k && keep.has(k)) mark(() => keep.delete(k), `@${k} is no longer kept`);
+  else if (k) mark(() => { keep.add(k); selected.delete(k); }, `@${k} kept`);
 });
 $('selAllBox').onchange = e => {
   filtered().forEach(([u]) => { if (!e.target.checked) selected.delete(u); else if (!keep.has(u) && !done.has(u)) selected.add(u); });
@@ -1078,9 +1159,11 @@ $('pickNext').onclick = () => {
   render();
   toast(next.length ? `Selected ${next.length} account${next.length === 1 ? '' : 's'}` : 'Nothing left to select in this list 🎉');
 };
-$('selNone').onclick = () => { selected.clear(); render(); };
-$('keepSel').onclick = () => { const n = selected.size; selected.forEach(u => keep.add(u)); selected.clear(); saveMarks(); render(); toast(`${n} kept`); };
-$('doneSel').onclick = () => { const n = selected.size; selected.forEach(u => done.add(u)); selected.clear(); saveMarks(); render(); toast(`${n} marked as done`); };
+// These buttons disappear once nothing is selected, so move the keyboard to the next likely one
+const afterBar = () => $('pickNext').focus({ preventScroll: true });
+$('selNone').onclick = () => { selected.clear(); render(); afterBar(); };
+$('keepSel').onclick = () => { mark(() => { selected.forEach(u => keep.add(u)); selected.clear(); }, `${selected.size} kept`); afterBar(); };
+$('doneSel').onclick = () => { mark(() => { selected.forEach(u => done.add(u)); selected.clear(); }, `${selected.size} marked as done`); afterBar(); };
 $('exportSel').onclick = () => {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([[...selected].join('\n') + '\n'], { type: 'text/plain' }));
@@ -1479,13 +1562,13 @@ $('applyDone').onclick = () => {
   // Only accounts from the loaded lists count. Words like "removed" look like valid usernames, so the format alone can't tell.
   const known = names.filter(u => following.has(u) || pending.has(u)), other = names.length - known.length;
   if (!known.length){ toast('None of that is in your lists. Paste the usernames from the Instagram box.'); return; }
-  known.forEach(u => { done.add(u); selected.delete(u); });
-  saveMarks(); $('doneIn').value = ''; render();
-  toast(`${known.length} marked as done${other ? ` (ignored ${other} not in your lists)` : ''}`);
+  const pasted = $('doneIn').value;
+  $('doneIn').value = '';
+  mark(() => known.forEach(u => { done.add(u); selected.delete(u); }), `${known.length} marked as done${other ? ` (ignored ${other} not in your lists)` : ''}`, () => { $('doneIn').value = pasted; });
 };
 $('resetMarks').onclick = () => {
-  if (!confirm('Clear every Keep and Done mark? This can\'t be undone.')) return;
-  keep.clear(); done.clear(); saveMarks(); render(); toast('All marks cleared');
+  if (!confirm('Clear every Keep and Done mark?')) return;
+  mark(() => { keep.clear(); done.clear(); }, 'All marks cleared');
 };
 
 /* ---------- OS-specific shortcuts ---------- */
@@ -1501,13 +1584,12 @@ setOS(/Mac|iPhone|iPad/i.test((navigator.userAgentData && navigator.userAgentDat
 const drop = $('drop');
 ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('on'); }));
 ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('on'); }));
-drop.addEventListener('drop', e => load([...e.dataTransfer.files]));
 document.querySelectorAll('label.btn[tabindex]').forEach(l => l.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); l.querySelector('input').click(); } }));
 $('fileIn').onchange = e => { load([...e.target.files]); e.target.value = ''; };
 $('dirIn').onchange = e => { load([...e.target.files]); e.target.value = ''; };
-// Stop the browser from opening a file dropped just outside the box
+// A file can be dropped anywhere on the page, because the drop box may be folded away
 window.addEventListener('dragover', e => e.preventDefault());
-window.addEventListener('drop', e => e.preventDefault());
+window.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) load([...e.dataTransfer.files]); });
 
 /* ---------- Demo data ---------- */
 $('demoBtn').onclick = e => {
@@ -1520,8 +1602,8 @@ $('demoBtn').onclick = e => {
   isDemo = true; keep = new Set(); done = new Set();
   $('demoNote').classList.add('hidden');
   report = ['✓ Sample data: made-up accounts, nothing real. Open your own file above whenever you\'re ready.'];
-  showReport(); afterLoad();
-  $('step3').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  showReport(); afterLoad(); fold('step1', true); fold('step2', true);
+  goTo('step3');
 };
 
 /* ---------- Restore last session ---------- */
@@ -1534,9 +1616,10 @@ function restoreSaved(){
   if (!KINDS.some(k => d[k].size)) return false;
   ({ following, followers, pending } = d);
   report = [];
+  openedAt = d.savedAt || 0;
   const when = d.savedAt ? new Date(d.savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'earlier';
   showReport(`<div class="file-line ok"><span class="dot"></span><span>Restored the lists you opened on ${esc(when)}. Open a newer export any time to refresh them.</span></div>`);
-  afterLoad();
+  afterLoad(); fold('step1', true); fold('step2', true);
   return true;
 }
 // Back to the user's own marks and settings.
@@ -1549,9 +1632,9 @@ function leaveDemo(){
 function exitDemo(){
   leaveDemo();
   following = new Map(); followers = new Map(); pending = new Map();
-  if (!restoreSaved()){ $('loadReport').classList.remove('show'); afterLoad(); }
+  if (!restoreSaved()){ $('loadReport').classList.remove('show'); afterLoad(); goTo('step2'); }
 }
-if (!restoreSaved()) afterLoad();
+if (restoreSaved()) document.body.classList.add('returning'); else afterLoad();
 })();
 </script>
 </body>

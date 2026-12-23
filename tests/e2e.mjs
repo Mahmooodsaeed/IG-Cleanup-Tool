@@ -98,16 +98,65 @@ const ctx = await mockInstagram();
 
 // 1. Tool: load sample data, pick 3 pending requests, copy the script
 const tool = await ctx.newPage();
+tool.setDefaultTimeout(8000);
 const toolErrors = [];
 tool.on('pageerror', e => toolErrors.push(e.message));
 tool.on('request', r => { if (!/^(file|data|blob):/.test(r.url())) toolErrors.push('network request: ' + r.url()); });
 await tool.goto(toolUrl);
+const folded = () => tool.evaluate(() => ['step1', 'step2'].map(id => document.getElementById(id).classList.contains('folded')));
+const marks = () => tool.evaluate(() => ['igc_keep', 'igc_done'].map(k => JSON.parse(localStorage.getItem(k) || '[]')));
+assert.deepEqual(await folded(), [false, false], 'a first visit shows every step');
+assert.ok(await tool.isHidden('#fold1') && await tool.isHidden('#fold2'));
 await tool.setInputFiles('#fileIn', ['followers_1.json', 'following.json', 'pending_follow_requests.json'].map(sample));
 await tool.waitForFunction(() => /pending/.test(document.querySelector('#loadedBar')?.innerText || ''));
 const loaded = await tool.innerText('#loadedBar');
 assert.match(loaded, /14\s+following/);
 assert.match(loaded, /12\s+followers/);
 assert.match(loaded, /8\s+pending/);
+assert.deepEqual(await folded(), [true, true], 'finished steps shrink');
+assert.match(await tool.innerText('#loadedNote'), /^14 following · 12 followers · 8 pending requests · opened /);
+
+// Coming back: the lists are near the top, and the finished steps can be opened again
+await tool.reload();
+assert.deepEqual(await folded(), [true, true]);
+assert.ok((await tool.locator('#step3').boundingBox()).y < 420, 'the lists are on the first screen');
+await tool.click('#fold2');
+assert.deepEqual(await folded(), [true, false]);
+assert.ok(await tool.isVisible('#clearData'));
+await tool.click('#fold2');
+
+// Undo, and taking back a single mark later
+await tool.click('[data-k="sunny.days"]');
+assert.match(await tool.innerText('#toastMsg'), /^@sunny\.days kept$/);
+assert.deepEqual(await marks(), [['sunny.days'], []]);
+await tool.click('#toastUndo');
+assert.deepEqual(await marks(), [[], []]);
+await tool.click('#pickNext');
+const before = await tool.innerText('#selCount');
+await tool.click('#doneSel');
+assert.equal((await marks())[1].length, parseInt(before, 10));
+await tool.click('#toastUndo');
+assert.deepEqual(await marks(), [[], []]);
+assert.equal(await tool.innerText('#selCount'), before, 'the selection comes back too');
+await tool.click('#doneSel');
+await tool.uncheck('#hideDone');
+await tool.click('[data-d="sunny.days"]');
+assert.ok(!(await marks())[1].includes('sunny.days'), 'one Done mark removed');
+tool.once('dialog', d => d.accept());
+await tool.click('#resetMarks');
+assert.deepEqual(await marks(), [[], []]);
+await tool.check('#hideDone');
+
+// The keyboard keeps its place when the list is redrawn
+const focused = () => tool.evaluate(() => [...document.activeElement.attributes].filter(a => a.name.startsWith('data-')).map(a => a.name + '=' + a.value).join());
+const order = await tool.locator('[data-k]').evaluateAll(l => l.map(b => b.dataset.k));
+await tool.focus(`[data-u="${order[1]}"]`); await tool.keyboard.press('Space');
+assert.equal(await focused(), 'data-u=' + order[1], 'ticking an account');
+await tool.focus(`[data-k="${order[1]}"]`); await tool.keyboard.press('Enter');
+assert.equal(await focused(), 'data-k=' + order[2], 'keeping one moves on to the next');
+await tool.click('#toastUndo');
+await tool.focus('[data-t=following]'); await tool.keyboard.press('Enter');
+assert.equal(await focused(), 'data-t=following', 'changing list');
 
 await tool.click('[data-t=pending]');
 await tool.click('#pickNext');
@@ -116,6 +165,7 @@ await tool.fill('#lim', '3'); // step 4 unlocks once something is selected
 await tool.click('#pickNext');
 assert.equal(await tool.innerText('#selCount'), '3 selected');
 await tool.evaluate(() => { navigator.clipboard.writeText = async t => { window.__clip = t; }; });
+assert.ok(await tool.isHidden('#scriptView'), 'the script preview starts closed');
 await tool.click('#copyScript');
 let script = await tool.evaluate(() => window.__clip);
 assert.ok(script && script.includes('igRunner'), 'script was copied');
@@ -194,6 +244,11 @@ await tool.click('#applyDone');
 assert.match(await tool.innerText('#toast'), /^3 marked as done/);
 assert.deepEqual(await tool.evaluate(() => JSON.parse(localStorage.getItem('igc_done')).sort()), [...finished].sort());
 assert.match(await tool.innerText('#tabs'), /Pending requests\s*5/);
+await tool.click('#toastUndo');
+assert.deepEqual((await marks())[1], []);
+assert.match(await tool.inputValue('#doneIn'), /private\.chef/, 'the pasted text comes back');
+await tool.click('#applyDone');
+assert.equal((await marks())[1].length, 3);
 
 // "Select all" leaves out accounts that are done, even when they're shown
 await tool.uncheck('#hideDone');
@@ -207,19 +262,24 @@ await tool.check('#hideDone');
 // 4. Sample data must not touch the user's real Keep/Done marks, lists or settings
 await tool.evaluate(() => localStorage.setItem('igc_keep', JSON.stringify(['real.friend'])));
 await tool.reload();
+await tool.click('#fold2'); // "Change file"
 await tool.click('#demoBtn');
 await tool.click('.keep-btn');
 assert.equal(await tool.evaluate(() => localStorage.getItem('igc_keep')), '["real.friend"]', 'demo left real marks alone');
+await tool.click('#fold2'); // "Close sample data"
+await tool.evaluate(() => document.querySelector('#toastUndo').click()); // too late: it must not carry made-up marks over
+assert.equal(await tool.evaluate(() => localStorage.getItem('igc_keep')), '["real.friend"]');
+await tool.click('#fold2'); await tool.click('#demoBtn'); // and back in
 await tool.click('#pickNext');
 await tool.fill('#lim', '99');
 await tool.check('input[value=fast]', { force: true });
 assert.deepEqual(await tool.evaluate(() => [localStorage.getItem('igc_lim'), localStorage.getItem('igc_speed')]), ['3', null], 'demo left real settings alone');
-await tool.click('#clearData'); // "Close sample data" brings the real lists and settings back
+await tool.click('#fold2'); // "Close sample data" brings the real lists and settings back
 await tool.waitForFunction(() => /Restored/.test(document.querySelector('#loadReport')?.innerText || ''));
 assert.equal(await tool.inputValue('#lim'), '3');
 assert.ok(await tool.isChecked('input[value=balanced]'));
 // Opening one real file while the sample data is showing adds to the real lists, not the made-up ones
-await tool.click('#demoBtn');
+await tool.click('#fold2'); await tool.click('#demoBtn');
 await tool.setInputFiles('#fileIn', { name: 'following.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ relationships_following: [{ title: 'only.one', string_list_data: [{ timestamp: 1 }] }] })) });
 await tool.waitForFunction(() => /^1 following · 12 followers · 8 pending/.test(document.querySelector('#loadedBar').innerText));
 
@@ -243,6 +303,15 @@ assert.match(zipLoaded, /10\s+following/, 'hashtags are not counted as accounts'
 assert.match(zipLoaded, /150\s+followers/, 'followers_1 and followers_2 are combined');
 assert.match(zipLoaded, /0\s+pending/, 'a full export replaces the old pending list');
 
+// A file can be dropped anywhere, since the drop box is folded away
+await tool.evaluate(() => {
+  const dt = new DataTransfer(); dt.items.add(new File([JSON.stringify([{ string_list_data: [{ value: 'dropped.one', timestamp: 1 }] }])], 'pending_follow_requests.json'));
+  document.querySelector('#step3').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+});
+await tool.waitForFunction(() => /1 pending/.test(document.querySelector('#loadedNote').innerText));
+await tool.setInputFiles('#fileIn', zipPath);
+await tool.waitForFunction(() => /0 pending/.test(document.querySelector('#loadedNote').innerText));
+
 // 6. A bad file must not wipe the lists that were already loaded
 const savedCounts = () => tool.evaluate(() => { const d = JSON.parse(localStorage.getItem('igc_data')); return [d.following.length, d.followers.length, d.pending.length]; });
 const loadZip = async files => {
@@ -250,6 +319,7 @@ const loadZip = async files => {
   await tool.evaluate(() => { document.querySelector('#fileLines').innerHTML = ''; });
   await tool.setInputFiles('#fileIn', zipPath);
   await tool.waitForFunction(() => document.querySelector('#fileLines').innerText);
+  assert.ok(await tool.isVisible('#fileLines'), 'step 2 opens again to show the problem');
   return tool.innerText('#fileLines');
 };
 assert.match(await loadZip([[dir + 'following.html', '<html></html>']]), /JSON format[^]*unchanged/);
