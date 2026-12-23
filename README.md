@@ -38,9 +38,9 @@ It works without an internet connection.
 |---|---|
 | **1. Get your data** | Instagram → Settings → Accounts Center → Your information and permissions → **Download your information** → *Some of your information* → **Followers and following**. Set **Date range: All time** and **Format: JSON**. |
 | **2. Open it** | Drop the ZIP file Instagram emails you onto the page. You don't need to unzip it. |
-| **3. Choose** | Browse "Don't follow back" or "Pending requests", click **Keep** on anyone you want to keep, then click **Select the next 50**. |
-| **4. Run** | Click **Copy cleanup script**. On instagram.com (desktop Chrome or Edge), open the Console (`Ctrl+Shift+J`, or `Cmd+Option+J` on Mac), paste, press Enter, then click **Start** in the box that appears. Each profile opens in a small window next to the box, which shows the result for each account and who's next. You can **Skip**, **Pause** or **Stop** at any time. If Chrome warns about pasting, type `allow pasting` and press Enter first. |
-| **5. Tick off** | Click **Copy list** in the box and paste the usernames back into the page, so it knows where you left off. |
+| **3. Choose** | Browse "Don't Follow Back" or "Pending Requests", click **Keep** on anyone you want to keep, then click **Select the Next 50**. |
+| **4. Run** | Click **Copy Cleanup Script**. On instagram.com (desktop Chrome or Edge), open the Console (`Ctrl+Shift+J`, or `Cmd+Option+J` on Mac), paste, press Enter, then click **Start** in the box that appears. Each profile opens in a small window next to the box, which shows the result for each account and who's next. You can **Skip**, **Pause** or **Stop** at any time. If Chrome warns about pasting, type `allow pasting` and press Enter first. |
+| **5. Tick off** | Click **Copy List** in the box and paste the usernames back into the page, so it knows where you left off. |
 
 > **"All time" and "JSON" matter.** With a shorter date range, older followers are missing and the tool would wrongly say they don't follow you back. The HTML format can't be read.
 
@@ -56,7 +56,7 @@ Step-by-step guides: [pending follow requests](https://mahmooodsaeed.github.io/I
 Download your "Followers and following" data from Instagram (Settings → Accounts Center → Your information and permissions → Download your information), then open the ZIP in [IG Cleanup](https://mahmooodsaeed.github.io/IG-Cleanup-Tool/). It lists everyone you follow who doesn't follow you back. Nothing is uploaded and you never type your password.
 
 **How do I cancel all my pending follow requests on Instagram?**
-IG Cleanup reads the requests you've sent from the same export and lists them in the "Pending requests" tab. Select them, and the generated script cancels them one by one in your own Instagram tab, at a slow, random pace.
+IG Cleanup reads the requests you've sent from the same export and lists them in the "Pending Requests" tab. Select them, and the generated script cancels them one by one in your own Instagram tab, at a slow, random pace.
 
 **Is there a safe way to mass unfollow on Instagram?**
 No method is completely risk-free, because automating actions is against Instagram's Terms of Use. IG Cleanup keeps the risk low: it works in small batches (about 50 per run), waits a random time between accounts and stops as soon as Instagram shows "Try Again Later". You can also use the lists to unfollow by hand.
@@ -83,7 +83,7 @@ Instagram limits how fast anyone can unfollow. Going too fast gets you a tempora
 - The whole tool is one file, [`index.html`](index.html). You can read every line.
 - A Content Security Policy (`default-src 'none'`) makes the browser block **every** network request from the page, so your export can't be uploaded even by accident.
 - The cleanup script runs inside your own Instagram tab, using the login you already have. It never asks for or reads your password, and it doesn't send data anywhere. It keeps the finished usernames in your browser until you copy them, so a refresh can't lose them.
-- Your lists and Keep/Done marks are saved in your browser's local storage, on your computer only. Use **Clear loaded lists** to remove them.
+- Your lists and Keep/Done marks are saved in your browser's local storage, on your computer only. Use **Clear Loaded Lists** to remove them.
 
 ## Try it without your own data
 

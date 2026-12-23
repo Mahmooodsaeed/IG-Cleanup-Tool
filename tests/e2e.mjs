@@ -108,13 +108,13 @@ const marks = () => tool.evaluate(() => ['igc_keep', 'igc_done'].map(k => JSON.p
 assert.deepEqual(await folded(), [false, false], 'a first visit shows every step');
 assert.ok(await tool.isHidden('#fold1') && await tool.isHidden('#fold2'));
 await tool.setInputFiles('#fileIn', ['followers_1.json', 'following.json', 'pending_follow_requests.json'].map(sample));
-await tool.waitForFunction(() => /pending/.test(document.querySelector('#loadedBar')?.innerText || ''));
+await tool.waitForFunction(() => /Pending/.test(document.querySelector('#loadedBar')?.innerText || ''));
 const loaded = await tool.innerText('#loadedBar');
-assert.match(loaded, /14\s+following/);
-assert.match(loaded, /12\s+followers/);
-assert.match(loaded, /8\s+pending/);
+assert.match(loaded, /14\s+Following/);
+assert.match(loaded, /12\s+Followers/);
+assert.match(loaded, /8\s+Pending/);
 assert.deepEqual(await folded(), [true, true], 'finished steps shrink');
-assert.match(await tool.innerText('#loadedNote'), /^14 following · 12 followers · 8 pending requests · opened /);
+assert.match(await tool.innerText('#loadedNote'), /^14 Following · 12 Followers · 8 Pending Requests · Opened /);
 
 // Coming back: the lists are near the top, and the finished steps can be opened again
 await tool.reload();
@@ -133,6 +133,12 @@ await tool.click('#toastUndo');
 assert.deepEqual(await marks(), [[], []]);
 await tool.click('#pickNext');
 const before = await tool.innerText('#selCount');
+// The bar with the count and "Next" stays on screen while the list is longer than the window
+await tool.setViewportSize({ width: 1280, height: 480 });
+await tool.evaluate(() => document.getElementById('step3').scrollIntoView());
+const bar = await tool.locator('#selbar').boundingBox();
+assert.ok(bar.y > 0 && bar.y + bar.height <= 480, 'the selection bar is in view');
+await tool.setViewportSize({ width: 1280, height: 720 });
 await tool.click('#doneSel');
 assert.equal((await marks())[1].length, parseInt(before, 10));
 await tool.click('#toastUndo');
@@ -160,10 +166,10 @@ assert.equal(await focused(), 'data-t=following', 'changing list');
 
 await tool.click('[data-t=pending]');
 await tool.click('#pickNext');
-assert.equal(await tool.innerText('#selCount'), '8 selected');
+assert.equal(await tool.innerText('#selCount'), '8 Selected');
 await tool.fill('#lim', '3'); // step 4 unlocks once something is selected
 await tool.click('#pickNext');
-assert.equal(await tool.innerText('#selCount'), '3 selected');
+assert.equal(await tool.innerText('#selCount'), '3 Selected');
 await tool.evaluate(() => { navigator.clipboard.writeText = async t => { window.__clip = t; }; });
 assert.ok(await tool.isHidden('#scriptView'), 'the script preview starts closed');
 await tool.click('#copyScript');
@@ -214,7 +220,7 @@ await ig.waitForSelector('#igc-copy', { timeout: 60000 });
 const finished = (await ig.inputValue('#igc-done')).split('\n').filter(Boolean);
 assert.deepEqual(finished, ['old.friend.2016', 'private.chef', 'hidden.trails']);
 assert.equal(await ig.innerText('#igc-state'), 'Finished');
-assert.equal(await ig.innerText('#igc-counts'), '2 removed · 1 already gone');
+assert.equal(await ig.innerText('#igc-counts'), '2 Removed · 1 Already Gone');
 assert.equal(await ig.innerText('#igc-left'), '3 of 3');
 // The activity list says what happened to each account, newest first
 const activity = await ig.locator('#igc-log li').evaluateAll(l => l.map(li => li.querySelector('a').textContent + ' ' + li.querySelector('span').textContent));
@@ -243,7 +249,7 @@ await tool.fill('#doneIn', 'Finished: 3 removed. Copy the list below\n@Private.C
 await tool.click('#applyDone');
 assert.match(await tool.innerText('#toast'), /^3 marked as done/);
 assert.deepEqual(await tool.evaluate(() => JSON.parse(localStorage.getItem('igc_done')).sort()), [...finished].sort());
-assert.match(await tool.innerText('#tabs'), /Pending requests\s*5/);
+assert.match(await tool.innerText('#tabs'), /Pending Requests\s*5/);
 await tool.click('#toastUndo');
 assert.deepEqual((await marks())[1], []);
 assert.match(await tool.inputValue('#doneIn'), /private\.chef/, 'the pasted text comes back');
@@ -253,7 +259,7 @@ assert.equal((await marks())[1].length, 3);
 // "Select all" leaves out accounts that are done, even when they're shown
 await tool.uncheck('#hideDone');
 await tool.check('#selAllBox');
-assert.equal(await tool.innerText('#selCount'), '5 selected');
+assert.equal(await tool.innerText('#selCount'), '5 Selected');
 await tool.uncheck('#selAllBox');
 await tool.check('[data-u="private.chef"]');
 assert.match(await tool.innerText('#runSummary'), /already marked as done/);
@@ -281,7 +287,7 @@ assert.ok(await tool.isChecked('input[value=balanced]'));
 // Opening one real file while the sample data is showing adds to the real lists, not the made-up ones
 await tool.click('#fold2'); await tool.click('#demoBtn');
 await tool.setInputFiles('#fileIn', { name: 'following.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ relationships_following: [{ title: 'only.one', string_list_data: [{ timestamp: 1 }] }] })) });
-await tool.waitForFunction(() => /^1 following · 12 followers · 8 pending/.test(document.querySelector('#loadedBar').innerText));
+await tool.waitForFunction(() => /^1 Following · 12 Followers · 8 Pending/.test(document.querySelector('#loadedBar').innerText));
 
 // 5. A full ZIP export: split follower files in any order, other export files ignored
 const dir = 'connections/followers_and_following/';
@@ -299,18 +305,18 @@ writeFileSync(zipPath, makeZip([
 await tool.setInputFiles('#fileIn', zipPath);
 await tool.waitForFunction(() => /150/.test(document.querySelector('#loadedBar')?.innerText || ''));
 const zipLoaded = await tool.innerText('#loadedBar');
-assert.match(zipLoaded, /10\s+following/, 'hashtags are not counted as accounts');
-assert.match(zipLoaded, /150\s+followers/, 'followers_1 and followers_2 are combined');
-assert.match(zipLoaded, /0\s+pending/, 'a full export replaces the old pending list');
+assert.match(zipLoaded, /10\s+Following/, 'hashtags are not counted as accounts');
+assert.match(zipLoaded, /150\s+Followers/, 'followers_1 and followers_2 are combined');
+assert.match(zipLoaded, /0\s+Pending/, 'a full export replaces the old pending list');
 
 // A file can be dropped anywhere, since the drop box is folded away
 await tool.evaluate(() => {
   const dt = new DataTransfer(); dt.items.add(new File([JSON.stringify([{ string_list_data: [{ value: 'dropped.one', timestamp: 1 }] }])], 'pending_follow_requests.json'));
   document.querySelector('#step3').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
 });
-await tool.waitForFunction(() => /1 pending/.test(document.querySelector('#loadedNote').innerText));
+await tool.waitForFunction(() => /1 Pending/.test(document.querySelector('#loadedNote').innerText));
 await tool.setInputFiles('#fileIn', zipPath);
-await tool.waitForFunction(() => /0 pending/.test(document.querySelector('#loadedNote').innerText));
+await tool.waitForFunction(() => /0 Pending/.test(document.querySelector('#loadedNote').innerText));
 
 // 6. A bad file must not wipe the lists that were already loaded
 const savedCounts = () => tool.evaluate(() => { const d = JSON.parse(localStorage.getItem('igc_data')); return [d.following.length, d.followers.length, d.pending.length]; });
@@ -413,23 +419,23 @@ const check = async (name, users, during, status, done, code) => {
   assert.equal(r.wrongClick, undefined, name + ': clicked a suggested account');
 };
 await Promise.all([
-  check('suggested accounts', ['has.suggestion', 'left.already'], null, /^Finished \| All done\. \| 1 removed · 1 already gone$/, ['has.suggestion', 'left.already']),
-  check('bio with warning words', ['funny.bio'], null, /^Finished .* 1 removed$/, ['funny.bio']),
-  check('slow page', ['slow.page'], null, /^Finished .* 1 removed$/, ['slow.page']),
-  check('deleted account', ['deleted.user'], null, /^Finished .* 0 removed · 1 already gone$/, ['deleted.user']),
-  check('blocked', ['private.chef', 'gets.blocked', 'old.friend.2016'], null, /^Stopped \| Instagram showed "Try Again Later", so I stopped\. \| 1 removed$/, ['private.chef']),
-  check('stop button', ['a.one', 'a.two'], async p => { await afterFirst(p); await p.click('#igc-stop'); }, /^Stopped \| Stopped\. \| 1 removed$/, ['a.one']),
-  check('window closed', ['a.one', 'a.two'], async (p, c) => { await afterFirst(p); await c.pages()[1].close(); }, /^Stopped \| The small window was closed.* 1 removed$/, ['a.one']),
-  check('Instagram not in English', ['other.language.1', 'other.language.2', 'other.language.3', 'a.one'], null, /^Stopped \| 3 profiles in a row.* 0 removed · 3 skipped$/, [], impatient),
+  check('suggested accounts', ['has.suggestion', 'left.already'], null, /^Finished \| All done\. \| 1 Removed · 1 Already Gone$/, ['has.suggestion', 'left.already']),
+  check('bio with warning words', ['funny.bio'], null, /^Finished .* 1 Removed$/, ['funny.bio']),
+  check('slow page', ['slow.page'], null, /^Finished .* 1 Removed$/, ['slow.page']),
+  check('deleted account', ['deleted.user'], null, /^Finished .* 0 Removed · 1 Already Gone$/, ['deleted.user']),
+  check('blocked', ['private.chef', 'gets.blocked', 'old.friend.2016'], null, /^Stopped \| Instagram showed "Try Again Later", so I stopped\. \| 1 Removed$/, ['private.chef']),
+  check('stop button', ['a.one', 'a.two'], async p => { await afterFirst(p); await p.click('#igc-stop'); }, /^Stopped \| Stopped\. \| 1 Removed$/, ['a.one']),
+  check('window closed', ['a.one', 'a.two'], async (p, c) => { await afterFirst(p); await c.pages()[1].close(); }, /^Stopped \| The small window was closed.* 1 Removed$/, ['a.one']),
+  check('Instagram not in English', ['other.language.1', 'other.language.2', 'other.language.3', 'a.one'], null, /^Stopped \| 3 profiles in a row.* 0 Removed · 3 Skipped$/, [], impatient),
   check('pop-up blocked at first', ['private.chef'], async p => {
     await p.waitForSelector('#igc-status:has-text("blocked the small window")');
     await p.evaluate(() => { window.open = window.realOpen; });
     await p.click('#igc-start');
-  }, /^Finished .* 1 removed$/, ['private.chef'], 'window.realOpen = window.open; window.open = () => null;' + runner),
+  }, /^Finished .* 1 Removed$/, ['private.chef'], 'window.realOpen = window.open; window.open = () => null;' + runner),
   check('skip the next account', ['a.one', 'a.two', 'a.three'], async p => {
     await p.waitForSelector('#igc-status:has-text("@a.two")'); // "Working on" or "Next": wait for the button
     await p.click('#igc-skip');
-  }, /^Finished .* 2 removed · 1 skipped$/, ['a.one', 'a.three'], patient),
+  }, /^Finished .* 2 Removed · 1 Skipped$/, ['a.one', 'a.three'], patient),
   check('pause and resume', ['a.one', 'a.two'], async p => {
     await p.click('#igc-pause'); // during the first account: finishes it, then waits
     await p.waitForSelector('#igc-state:has-text("Paused")', { timeout: 30000 });
@@ -437,7 +443,7 @@ await Promise.all([
     assert.equal(await p.innerText('#igc-left'), '1 of 2', 'nothing happens while paused');
     assert.match(await p.innerText('#igc-status'), /^Next: @a\.two$/);
     await p.click('#igc-pause');
-  }, /^Finished .* 2 removed$/, ['a.one', 'a.two']),
+  }, /^Finished .* 2 Removed$/, ['a.one', 'a.two']),
   recovery()
 ]);
 
