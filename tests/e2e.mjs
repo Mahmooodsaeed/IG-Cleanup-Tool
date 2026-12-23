@@ -128,6 +128,7 @@ ig.evaluate(script);
 await ig.waitForSelector('#igc-start');
 assert.match(await ig.innerText('#igc-status'), /^3 accounts ready to remove/);
 assert.ok(await ig.isHidden('#igc-stop'), 'nothing to stop yet');
+assert.ok((await ig.locator('#igc-panel svg.bot').boundingBox()).width > 20, 'the robot is in the box');
 // The box opens in the middle, and can be moved and resized without leaving the page
 const box = async () => { const b = await ig.locator('#igc-panel .box').boundingBox(); return { ...b, right: b.x + b.width, bottom: b.y + b.height }; };
 const near = (a, b, what) => assert.ok(Math.abs(a - b) <= 2, `${what}: ${a} should be about ${b}`);
