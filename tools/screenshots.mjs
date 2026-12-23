@@ -1,8 +1,8 @@
-// Regenerates the README screenshots. Every account in them is made up, and Instagram is a stand-in page.
+// Regenerates the README screenshots, except hero.webp, which is a real one with the usernames blurred. Every account in them is made up, and Instagram is a stand-in page.
 //
 //   npm install
 //   npm run screenshots                    every screenshot
-//   npm run screenshots -- hero-dark       only the ones named
+//   npm run screenshots -- undo-dark       only the ones named
 import { chromium } from 'playwright';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -121,7 +121,6 @@ const pick = page => page.click('#pickNext');
 const hideToast = page => page.evaluate(() => document.getElementById('toast').classList.remove('show'));
 const batch = names.slice(0, 50);
 await Promise.all([
-  scene('hero-dark', { dark: true, act: async p => { await pick(p); await hideToast(p); }, to: 'step3' }),
   scene('start-light', { empty: true }),
   scene('returning-dark', { dark: true }),
   scene('pending-light', { act: p => p.click('[data-t=pending]'), to: 'step3' }),

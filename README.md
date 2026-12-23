@@ -18,7 +18,7 @@ See who doesn't follow you back, cancel old follow requests and unfollow in safe
 ![Files stay on your device](https://img.shields.io/badge/uploads-none-1fa971)
 [![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-Patreon-6B4F3A?logo=patreon&logoColor=white)](https://www.patreon.com/Moodisaeed/posts/buy-me-coffee-177606544)
 
-<img src="docs/screenshots/hero-dark.webp" alt="IG Cleanup listing 520 accounts that don't follow back, with 50 selected and a button to remove them" width="100%">
+<img src="docs/screenshots/hero.webp" alt="IG Cleanup listing 77 accounts that don't follow back, all selected, with a button to remove them. The usernames are blurred." width="100%">
 
 </div>
 
@@ -73,7 +73,7 @@ IG Cleanup is a single web page. You open Instagram's official data export in it
 <img src="docs/screenshots/mobile-pending.webp" width="24%" alt="Pending requests on a phone">
 </p>
 
-> Every account in the screenshots is made up, and the Instagram page behind the box is a stand-in. Regenerate them with `npm run screenshots`.
+> The picture at the top is a real list with the usernames blurred. In all the others, every account is made up and the Instagram page behind the box is a stand-in. Regenerate those with `npm run screenshots`.
 
 ## Use it
 
