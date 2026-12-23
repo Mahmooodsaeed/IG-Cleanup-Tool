@@ -3,6 +3,9 @@
 //
 //   npm install
 //   npm test
+//
+// To use the Chrome you already have instead of Playwright's own browser:
+//   PLAYWRIGHT_CHANNEL=chrome npm test
 import { chromium } from 'playwright';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -11,11 +14,11 @@ import { deflateRawSync, crc32 } from 'node:zlib';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import os from 'node:os';
 
-// Minimal ZIP writer (deflate), so the test can build a realistic Instagram export.
+// Minimal ZIP writer (deflate), so the test can build a realistic Instagram export. A third value of true damages that file.
 function makeZip(files){
   const locals = [], centrals = []; let offset = 0;
-  for (const [name, text] of files){
-    const raw = Buffer.from(text), data = deflateRawSync(raw), nameBuf = Buffer.from(name), crc = crc32(raw);
+  for (const [name, text, damaged] of files){
+    const raw = Buffer.from(text), data = deflateRawSync(raw).map(b => damaged ? b ^ 0xff : b), nameBuf = Buffer.from(name), crc = crc32(raw);
     const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(8, 8);
     lh.writeUInt32LE(crc, 14); lh.writeUInt32LE(data.length, 18); lh.writeUInt32LE(raw.length, 22); lh.writeUInt16LE(nameBuf.length, 26);
     const ch = Buffer.alloc(46); ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(20, 4); ch.writeUInt16LE(20, 6); ch.writeUInt16LE(8, 10);
@@ -32,38 +35,64 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const toolUrl = 'file://' + path.join(root, 'index.html');
 const sample = f => path.join(root, 'sample-data', f);
 
-// How each mock profile starts out
-const STATES = { 'old.friend.2016': 'Requested', 'private.chef': 'Following', 'hidden.trails': 'Follow' };
+// How each mock profile behaves. Anything not listed starts as "Requested".
+//   state: its button · suggested: a suggested account's button · bio · slow: ms until its button shows
+//   gone: the profile doesn't exist · blocked: Instagram shows its warning instead of unfollowing
+const PROFILES = {
+  'private.chef': { state: 'Following' },
+  'hidden.trails': { state: 'Follow' },
+  'has.suggestion': { state: 'Following', suggested: 'Following' },
+  'left.already': { state: 'Follow', suggested: 'Following' },
+  'funny.bio': { state: 'Following', bio: 'Try Again Later! User not found' },
+  'slow.page': { state: 'Following', slow: 6000 },
+  'deleted.user': { gone: true },
+  'gets.blocked': { state: 'Following', blocked: true },
+  'other.language.1': { state: 'Siguiendo', suggested: 'Seguir' },
+  'other.language.2': { state: 'Siguiendo', suggested: 'Seguir' },
+  'other.language.3': { state: 'Siguiendo', suggested: 'Seguir' }
+};
 
-const profile = u => `<!doctype html><html><body>
+const profile = (u, { state = 'Requested', suggested = 'Follow', bio = '', slow = 500, gone, blocked } = {}) => gone
+  ? `<!doctype html><html><body><main><h2>Sorry, this page isn't available.</h2></main></body></html>`
+  : `<!doctype html><html><body><main>
 <header><h2>${u}</h2><div id="b"></div></header>
-<section><div role="button">Follow</div> (suggested account)</section>
-<script>
+<p>${bio}</p>
+<section><div role="button" onclick="localStorage.wrongClick = '${u}'">${suggested}</div> (suggested account)</section>
+</main><script>
   const b = document.getElementById('b');
+  function dialog(html){
+    const d = document.createElement('div'); d.setAttribute('role', 'dialog'); d.innerHTML = html;
+    document.body.appendChild(d); return d;
+  }
   function set(t){
     b.innerHTML = '<button><div><div>' + t + '</div></div></button>';
     b.firstChild.onclick = () => {
       if (t === 'Follow') return;
-      const d = document.createElement('div'); d.setAttribute('role', 'dialog');
-      d.innerHTML = t === 'Requested'
+      const d = dialog(t === 'Requested'
         ? '<div>Unfollow @${u}?</div><button>Unfollow</button><button>Cancel</button>'
-        : '<div role="button"><span>Mute</span></div><div role="button"><div><span>Unfollow</span></div></div>';
-      document.body.appendChild(d);
+        : '<div role="button"><span>Mute</span></div><div role="button"><div><span>Unfollow</span></div></div>');
       d.querySelectorAll('button,[role=button]').forEach(x => x.onclick = () => {
-        if (x.innerText.trim() === 'Unfollow') setTimeout(() => set('Follow'), 300);
         d.remove();
+        if (x.innerText.trim() !== 'Unfollow') return;
+        if (${!!blocked}) dialog('<h3>Try Again Later</h3><p>We restrict certain activity to protect our community.</p>');
+        else setTimeout(() => set('Follow'), 300);
       });
     };
   }
-  setTimeout(() => set(${JSON.stringify(STATES[u] || 'Requested')}), 500);
+  setTimeout(() => set(${JSON.stringify(state)}), ${slow});
 </script></body></html>`;
 
-const browser = await chromium.launch();
-const ctx = await browser.newContext();
-await ctx.route('https://www.instagram.com/**', r => {
-  const u = new URL(r.request().url()).pathname.split('/')[1];
-  r.fulfill({ contentType: 'text/html', body: u ? profile(u) : '<html><body>home</body></html>' });
-});
+const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined });
+// A browser profile where instagram.com is the mock site
+async function mockInstagram(){
+  const c = await browser.newContext();
+  await c.route('https://www.instagram.com/**', r => {
+    const u = new URL(r.request().url()).pathname.split('/')[1];
+    r.fulfill({ contentType: 'text/html', body: u ? profile(u, PROFILES[u]) : '<html><body>home</body></html>' });
+  });
+  return c;
+}
+const ctx = await mockInstagram();
 
 // 1. Tool: load sample data, pick 3 pending requests, copy the script
 const tool = await ctx.newPage();
@@ -79,7 +108,9 @@ assert.match(loaded, /12\s+followers/);
 assert.match(loaded, /8\s+pending/);
 
 await tool.click('[data-t=pending]');
-await tool.fill('#lim', '3');
+await tool.click('#pickNext');
+assert.equal(await tool.innerText('#selCount'), '8 selected');
+await tool.fill('#lim', '3'); // step 4 unlocks once something is selected
 await tool.click('#pickNext');
 assert.equal(await tool.innerText('#selCount'), '3 selected');
 await tool.evaluate(() => { navigator.clipboard.writeText = async t => { window.__clip = t; }; });
@@ -97,20 +128,42 @@ await ig.click('#igc-start');
 await ig.waitForFunction(() => /Finished|Stopp/.test(document.querySelector('#igc-status')?.textContent || ''), null, { timeout: 60000 });
 const finished = (await ig.inputValue('#igc-done')).split('\n').filter(Boolean);
 assert.deepEqual(finished, ['old.friend.2016', 'private.chef', 'hidden.trails']);
+assert.match(await ig.innerText('#igc-status'), /^Finished: 2 removed, 1 already unfollowed or gone\./);
 
-// 3. Tool: paste the finished list back
-await tool.fill('#doneIn', finished.join('\n'));
+// 3. Tool: paste the finished list back. Repeats and stray words must not be saved as usernames.
+await tool.fill('#doneIn', 'Finished: 3 removed. Copy the list below\n@Private.Chef\n' + finished.join('\n'));
 await tool.click('#applyDone');
+assert.match(await tool.innerText('#toast'), /^3 marked as done/);
+assert.deepEqual(await tool.evaluate(() => JSON.parse(localStorage.getItem('igc_done')).sort()), [...finished].sort());
 assert.match(await tool.innerText('#tabs'), /Pending requests\s*5/);
 
-// 4. Sample data must not touch the user's real Keep/Done marks
+// "Select all" leaves out accounts that are done, even when they're shown
+await tool.uncheck('#hideDone');
+await tool.check('#selAllBox');
+assert.equal(await tool.innerText('#selCount'), '5 selected');
+await tool.uncheck('#selAllBox');
+await tool.check('[data-u="private.chef"]');
+assert.match(await tool.innerText('#runSummary'), /already marked as done/);
+await tool.check('#hideDone');
+
+// 4. Sample data must not touch the user's real Keep/Done marks, lists or settings
 await tool.evaluate(() => localStorage.setItem('igc_keep', JSON.stringify(['real.friend'])));
 await tool.reload();
 await tool.click('#demoBtn');
 await tool.click('.keep-btn');
 assert.equal(await tool.evaluate(() => localStorage.getItem('igc_keep')), '["real.friend"]', 'demo left real marks alone');
-await tool.click('#clearData'); // "Close sample data" brings the real lists back
+await tool.click('#pickNext');
+await tool.fill('#lim', '99');
+await tool.check('input[value=fast]', { force: true });
+assert.deepEqual(await tool.evaluate(() => [localStorage.getItem('igc_lim'), localStorage.getItem('igc_speed')]), ['3', null], 'demo left real settings alone');
+await tool.click('#clearData'); // "Close sample data" brings the real lists and settings back
 await tool.waitForFunction(() => /Restored/.test(document.querySelector('#loadReport')?.innerText || ''));
+assert.equal(await tool.inputValue('#lim'), '3');
+assert.ok(await tool.isChecked('input[value=balanced]'));
+// Opening one real file while the sample data is showing adds to the real lists, not the made-up ones
+await tool.click('#demoBtn');
+await tool.setInputFiles('#fileIn', { name: 'following.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ relationships_following: [{ title: 'only.one', string_list_data: [{ timestamp: 1 }] }] })) });
+await tool.waitForFunction(() => /^1 following · 12 followers · 8 pending/.test(document.querySelector('#loadedBar').innerText));
 
 // 5. A full ZIP export: split follower files in any order, other export files ignored
 const dir = 'connections/followers_and_following/';
@@ -132,6 +185,81 @@ assert.match(zipLoaded, /10\s+following/, 'hashtags are not counted as accounts'
 assert.match(zipLoaded, /150\s+followers/, 'followers_1 and followers_2 are combined');
 assert.match(zipLoaded, /0\s+pending/, 'a full export replaces the old pending list');
 
+// 6. A bad file must not wipe the lists that were already loaded
+const savedCounts = () => tool.evaluate(() => { const d = JSON.parse(localStorage.getItem('igc_data')); return [d.following.length, d.followers.length, d.pending.length]; });
+const loadZip = async files => {
+  writeFileSync(zipPath, files ? makeZip(files) : 'not a zip');
+  await tool.evaluate(() => { document.querySelector('#fileLines').innerHTML = ''; });
+  await tool.setInputFiles('#fileIn', zipPath);
+  await tool.waitForFunction(() => document.querySelector('#fileLines').innerText);
+  return tool.innerText('#fileLines');
+};
+assert.match(await loadZip([[dir + 'following.html', '<html></html>']]), /JSON format[^]*unchanged/);
+assert.deepEqual(await savedCounts(), [10, 150, 0], 'an HTML export left the lists alone');
+assert.match(await loadZip(null), /Not a valid ZIP[^]*unchanged/);
+assert.deepEqual(await savedCounts(), [10, 150, 0], 'a broken ZIP left the lists alone');
+// One damaged file: the others still load, and the older complete follower list is kept
+const damaged = [
+  [dir + 'followers_1.json', JSON.stringify(range(0, 5).map(item))],
+  [dir + 'followers_2.json', JSON.stringify(range(5, 9).map(item)), true],
+  [dir + 'following.json', JSON.stringify(range(0, 7).map(item))]
+];
+assert.match(await loadZip(damaged), /followers_2\.json: damaged[^]*Kept the followers list/);
+assert.deepEqual(await savedCounts(), [7, 150, 0]);
+tool.once('dialog', d => d.accept());
+await tool.click('#clearData');
+assert.match(await loadZip(damaged), /Some of your followers are missing/);
+assert.deepEqual(await savedCounts(), [7, 5, 0]);
+
+// 7. Steps 3 to 5 can't be reached with the keyboard while they're locked
+tool.once('dialog', d => d.accept());
+await tool.click('#clearData');
+const reachable = await tool.evaluate(() => [...document.querySelectorAll('.step.locked')].map(step => [...step.querySelectorAll('button, input, select, textarea, a, summary')].filter(el => { el.focus(); return document.activeElement === el; }).length));
+assert.deepEqual(reachable, [0, 0, 0]);
+
+// 8. Say so when the browser can't save
+await tool.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; });
+assert.match(await loadZip(damaged), /couldn't save them/);
+await tool.click('#pickNext');
+await tool.click('#keepSel');
+assert.match(await tool.innerText('#toast'), /Couldn't save your Keep\/Done marks/);
+
 assert.deepEqual(toolErrors, [], 'tool had no errors and made no network requests');
+
+// 9. The script against awkward profiles, each in its own browser profile, all at once
+const GIVE_UP = '}, 20000);'; // how long the script looks for a button; shortened so the test doesn't wait a minute
+assert.ok(script.includes(GIVE_UP));
+const runner = script.slice(0, script.lastIndexOf('(['));
+const impatient = runner.replace(GIVE_UP, '}, 1500);');
+async function run(users, during, code = runner){
+  const c = await mockInstagram(), p = await c.newPage();
+  await p.goto('https://www.instagram.com/');
+  p.evaluate(`${code}(${JSON.stringify(users)}, 1, 1, 50);`).catch(() => {});
+  await p.click('#igc-start');
+  if (during) await during(p, c);
+  await p.waitForFunction(() => window.igDone, null, { timeout: 60000 });
+  const result = await p.evaluate(() => ({ status: document.querySelector('#igc-status').textContent, green: document.querySelector('#igc-status').style.color === 'rgb(0, 119, 0)', done: window.igDone, wrongClick: localStorage.wrongClick }));
+  await c.close();
+  return result;
+}
+const afterFirst = p => p.waitForFunction(() => /Next in/.test(document.querySelector('#igc-status').textContent), null, { timeout: 30000 });
+const check = async (name, users, during, status, green, done, code) => {
+  const r = await run(users, during, code);
+  assert.match(r.status, status, name);
+  assert.equal(r.green, green, name + ': green only when it finished');
+  assert.deepEqual(r.done, done, name);
+  assert.equal(r.wrongClick, undefined, name + ': clicked a suggested account');
+};
+await Promise.all([
+  check('suggested accounts', ['has.suggestion', 'left.already'], null, /^Finished: 1 removed, 1 already/, true, ['has.suggestion', 'left.already']),
+  check('bio with warning words', ['funny.bio'], null, /^Finished: 1 removed\./, true, ['funny.bio']),
+  check('slow page', ['slow.page'], null, /^Finished: 1 removed\./, true, ['slow.page']),
+  check('deleted account', ['deleted.user'], null, /^Finished: 0 removed, 1 already/, true, ['deleted.user']),
+  check('blocked', ['private.chef', 'gets.blocked', 'old.friend.2016'], null, /^Instagram showed "Try Again Later".*So far: 1 removed\. Copy/, false, ['private.chef']),
+  check('stop button', ['a.one', 'a.two'], async p => { await afterFirst(p); await p.click('#igc-stop'); }, /^Stopped\. So far: 1 removed\./, false, ['a.one']),
+  check('window closed', ['a.one', 'a.two'], async (p, c) => { await afterFirst(p); await c.pages()[1].close(); }, /^The helper window was closed.*So far: 1 removed\./, false, ['a.one']),
+  check('Instagram not in English', ['other.language.1', 'other.language.2', 'other.language.3', 'a.one'], null, /^3 profiles in a row.*0 removed, 3 skipped\.$/, false, [], impatient)
+]);
+
 await browser.close();
 console.log('✓ All checks passed');

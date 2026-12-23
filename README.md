@@ -27,7 +27,7 @@ Your files are still read only on your own computer. The page is just delivered 
 ### Option 2: Download it and open it from your computer
 
 1. Click the green **Code** button at the top of this page → **Download ZIP**.
-2. Unzip it, open the **`Instagram-Cleanup-Tool-main`** folder and double-click **`index.html`**. It opens in your browser.
+2. Unzip it, open the **`IG-Cleanup-Tool-main`** folder and double-click **`index.html`**. It opens in your browser.
 3. Follow the steps on the page.
 
 It works without an internet connection.
@@ -159,8 +159,10 @@ The end-to-end test (Node.js 20.15 or newer):
 - loads the sample export and checks the counts
 - selects a batch, copies the script, and runs it on a mock Instagram page that has "Requested", "Following" and already-unfollowed profiles
 - pastes the results back and checks they're marked done
-- checks that sample data never overwrites real saved marks
+- checks that sample data never overwrites real saved lists, marks or settings
 - builds a realistic export ZIP (split follower files in any order, plus unrelated files) and checks it's read correctly
+- opens HTML-only, broken and partly damaged ZIPs and checks that lists you already loaded aren't lost
+- runs the script on awkward profiles: suggested accounts with the same buttons, a bio that says "Try Again Later", slow pages, deleted accounts, a real block, the Stop button and a closed window
 - fails if the page makes any network request
 
 ```bash
@@ -169,10 +171,12 @@ npx playwright install chromium
 npm test
 ```
 
+To use the Chrome you already have instead, skip the second command and run `PLAYWRIGHT_CHANNEL=chrome npm test` (in PowerShell: `$env:PLAYWRIGHT_CHANNEL='chrome'; npm test`).
+
 ### Project structure
 
 ```text
-Instagram-Cleanup-Tool/
+IG-Cleanup-Tool/
 ├── index.html          the whole app: UI, parser, script generator
 ├── sample-data/        made-up export files for trying and testing
 ├── tests/e2e.mjs       Playwright end-to-end test with a mock Instagram

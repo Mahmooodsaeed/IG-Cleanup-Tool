@@ -539,6 +539,7 @@ footer p{margin:0 auto;max-width:640px;line-height:1.6}
             <li><code>pending_follow_requests.json</code>: requests you sent that are still waiting (only included if you have any)</li>
           </ul>
           <p style="margin-top:8px">You can add files one by one. Each file adds to what's already loaded. If you only see HTML files, the export was made in HTML format. Request it again and choose <b>JSON</b>.</p>
+          <p style="margin-top:8px">The export has other files too, like <code>recent_follow_requests.json</code>, <code>blocked_profiles.json</code> or <code>following_hashtags.json</code>. The tool skips them on purpose, because they aren't any of the three lists above.</p>
         </div></details>
         <p class="muted" id="demoNote" style="font-size:13px;margin:12px 0 0">Want to look around first? <a href="#" id="demoBtn">Try it with made-up sample data</a>.</p>
       </div>
@@ -663,6 +664,7 @@ footer p{margin:0 auto;max-width:640px;line-height:1.6}
         </div></details>
         <details class="help"><summary>It says it couldn't find the buttons</summary><div class="inner">
           <p>The script looks for the English words <b>Requested</b>, <b>Following</b> and <b>Unfollow</b>. If Instagram is set to another language, switch it to English (<span class="path"><b>Settings</b><i>›</i><b>Language</b></span>) while you run the cleanup, then switch back.</p>
+          <p style="margin-top:8px">If it's already in English, Instagram may have changed its profile page. The script only clicks a button it's sure belongs to the right account, so it stops instead of guessing. Remove this batch by hand for now, and check for a newer version of this tool.</p>
         </div></details>
         <details class="help"><summary>I'd rather do it by hand</summary><div class="inner">
           <p>That's the safest option. In step 3, click any username to open that profile, then tap <b>Following</b> or <b>Requested</b> → <b>Unfollow</b>. Afterwards, tick the account and click <b>Mark as done</b>.</p>
@@ -746,11 +748,16 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LS = {
   get(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }, // false: storage full or turned off
   del(k){ try { localStorage.removeItem(k); } catch {} }
 };
-let toastT;
-function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+let toastT, toastHeld = 0;
+// hold: keep a warning up this long (ms) and don't let ordinary messages replace it.
+function toast(msg, hold = 0){
+  if (Date.now() < toastHeld) return;
+  toastHeld = Date.now() + hold;
+  const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), hold || 2600);
+}
 
 /* ---------- Theme ---------- */
 const savedTheme = LS.get('igc_theme', null);
@@ -765,13 +772,17 @@ $('themeBtn').onclick = () => {
 let following = new Map(), followers = new Map(), pending = new Map();
 let keep = new Set(LS.get('igc_keep', [])), done = new Set(LS.get('igc_done', []));
 let selected = new Set(), tab = 'notBack', shown = 200, isDemo = false;
-const saveMarks = () => { if (isDemo) return; LS.set('igc_keep', [...keep]); LS.set('igc_done', [...done]); };
-function saveData(){
+function saveMarks(){
   if (isDemo) return;
-  LS.set('igc_data', { savedAt: Date.now(), following: [...following], followers: [...followers], pending: [...pending] });
+  const saved = [LS.set('igc_keep', [...keep]), LS.set('igc_done', [...done])];
+  if (saved.includes(false)) toast("Couldn't save your Keep/Done marks: this browser's storage is full or turned off. They'll be lost when you close the page.", 7000);
+}
+function saveData(){
+  return LS.set('igc_data', { savedAt: Date.now(), following: [...following], followers: [...followers], pending: [...pending] });
 }
 
 /* ---------- Parsing Instagram's export (several formats) ---------- */
+const KIND_LABEL = { following: 'following', followers: 'followers', pending: 'pending requests' }, KINDS = Object.keys(KIND_LABEL);
 // Filename -> kind. Tolerates renames like "following (1).json", "pending_follow_requests-2.json".
 // Returns 'following' | 'followers' | 'pending', 'skip' for other export files, or null if the name doesn't say.
 function classifyName(name){
@@ -831,21 +842,28 @@ function uname(e){
   if (!u && href){ const m = href.match(/instagram\.com\/(?:_u\/)?([^/?#]+)/i); if (m) u = m[1]; }
   return { u: String(u).trim().replace(/^@/, '').toLowerCase(), ts: ts || e.timestamp || 0 };
 }
-let report = [], loadSeen = new Set();
-function ingest(name, text){
+let report = [], loadSeen = new Set(), unreadable = new Set();
+// A list file we couldn't read. Remember which list it belongs to, so load() doesn't treat that list as complete.
+function cantRead(name, why){
+  const kind = classifyName(name);
+  if (kind === 'skip') return;
+  report.push(`✗ ${name.split(/[\\/]/).pop()}: ${why}`);
+  if (kind) unreadable.add(kind);
+}
+function ingest(name, text, lists){
   const short = name.split(/[\\/]/).pop();
   let json;
-  try { json = JSON.parse(text); } catch { report.push(`✗ ${short}: not valid JSON`); return 0; }
+  try { json = JSON.parse(text); } catch { cantRead(name, 'not valid JSON'); return 0; }
   const byName = classifyName(name);
   const kind = byName === 'skip' ? null : (byName || classifyJson(json));
   if (!kind){ return 0; }
-  const target = kind === 'following' ? following : kind === 'followers' ? followers : pending;
+  const target = lists[kind];
   // Loading a list again replaces the old copy. Files of the same kind in one go are combined
   // (big accounts get followers_1, followers_2, …). A lone followers_2+ file adds to what's there.
   if (!loadSeen.has(kind)){ if (!/followers_([2-9]|\d\d+)\b/i.test(short)) target.clear(); loadSeen.add(kind); }
   let c = 0;
   entries(json).forEach(e => { const {u, ts} = uname(e); if (u){ target.set(u, ts); c++; } });
-  const label = { following: 'following', followers: 'followers', pending: 'pending requests' }[kind];
+  const label = KIND_LABEL[kind];
   if (c) report.push(`✓ ${short}: ${c} ${label}`);
   else {
     const keys = Array.isArray(json) ? `array of ${json.length}` : Object.keys(json || {}).join(', ');
@@ -865,40 +883,57 @@ async function readZip(file){
   const out = [], td = new TextDecoder();
   for (let k = 0; k < count; k++){
     if (dv.getUint32(p, true) !== 0x02014b50) break;
-    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const flags = dv.getUint16(p + 8, true), method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
     const nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
     const lho = dv.getUint32(p + 42, true);
     const name = td.decode(buf.subarray(p + 46, p + 46 + nl));
     p += 46 + nl + el + cl;
     if (!/\.json$/i.test(name) || !/follow|request/i.test(name)) continue;
-    const start = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true);
-    const data = buf.subarray(start, start + csize);
-    let text;
-    if (method === 0) text = td.decode(data);
-    else if (method === 8) text = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
-    else continue;
-    out.push({ name, text });
+    if (flags & 1){ cantRead(name, 'password-protected, so it can\'t be read here'); continue; }
+    if (method !== 0 && method !== 8){ cantRead(name, 'compressed in a way this page can\'t read'); continue; }
+    // One damaged file shouldn't stop the others from loading.
+    try {
+      const start = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true);
+      const data = buf.subarray(start, start + csize);
+      const text = method === 0 ? td.decode(data) : await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+      out.push({ name, text });
+    } catch { cantRead(name, 'damaged, so it can\'t be read'); }
   }
   return out;
 }
 
 /* ---------- Loading files ---------- */
+// Everything is read into new lists first. The current ones are only replaced once something was actually loaded.
 async function load(files){
-  if (isDemo){ following = new Map(); followers = new Map(); pending = new Map(); isDemo = false; keep = new Set(LS.get('igc_keep', [])); done = new Set(LS.get('igc_done', [])); }
-  $('demoNote').classList.remove('hidden');
-  report = []; loadSeen = new Set();
-  // A whole export (ZIP or folder) is a fresh snapshot: start from empty lists.
-  if (files.some(f => /\.zip$/i.test(f.name) || f.webkitRelativePath)){ following = new Map(); followers = new Map(); pending = new Map(); loadSeen = new Set(['following', 'followers', 'pending']); }
-  try {
-    for (const f of files){
-      const path = f.webkitRelativePath || f.name;
-      if (/\.zip$/i.test(f.name)) for (const e of await readZip(f)) ingest(e.name, e.text);
-      else if (/\.json$/i.test(f.name) && (!f.webkitRelativePath || /follow|request/i.test(path))) ingest(path, await f.text());
-      else report.push(`• ${f.name}: not a ZIP or JSON file`);
-    }
-  } catch (err){ report.push('✗ Could not read the file: ' + err.message); }
-  if (!report.length) report.push('✗ No follower, following or request lists found. Make sure the export was made in JSON format and includes "Followers and following".');
-  saveData();
+  const current = isDemo ? savedLists() : { following, followers, pending };
+  // A whole export (ZIP or folder) is a fresh snapshot: start from empty lists. Single files add to what's there.
+  const snapshot = files.some(f => /\.zip$/i.test(f.name) || f.webkitRelativePath);
+  const next = {};
+  KINDS.forEach(k => next[k] = new Map(snapshot ? [] : current[k]));
+  report = []; loadSeen = new Set(snapshot ? KINDS : []); unreadable = new Set();
+  let added = 0;
+  for (const f of files){
+    const path = f.webkitRelativePath || f.name;
+    try {
+      if (/\.zip$/i.test(f.name)) for (const e of await readZip(f)) added += ingest(e.name, e.text, next);
+      else if (/\.json$/i.test(f.name) && (!f.webkitRelativePath || /follow|request/i.test(path))) added += ingest(path, await f.text(), next);
+      else if (!f.webkitRelativePath) report.push(`• ${f.name}: not a ZIP or JSON file`);
+    } catch (err){ report.push(`✗ Could not read ${f.name}: ${err.message}`); }
+  }
+  if (!added){
+    if (!report.length) report.push('✗ No follower, following or request lists found. Make sure the export was made in JSON format and includes "Followers and following".');
+    if (following.size || followers.size || pending.size) report.push('• Nothing was loaded, so the lists you had open are unchanged.');
+    showReport();
+    return;
+  }
+  // If part of a list couldn't be read, an older complete copy is better than a new one with people missing.
+  unreadable.forEach(k => {
+    if (current[k].size){ next[k] = current[k]; report.push(`• Kept the ${KIND_LABEL[k]} list you already had.`); }
+    else if (k === 'followers') report.push('✗ Some of your followers are missing, so "Don\'t follow back" will include people who do follow you. Download the export again before you use that list.');
+  });
+  if (isDemo) leaveDemo();
+  ({ following, followers, pending } = next);
+  if (!saveData()) report.push('✗ You can use these lists now, but this browser couldn\'t save them (its storage is full or turned off). You\'ll need to open the file again next time.');
   showReport();
   afterLoad();
 }
@@ -922,9 +957,11 @@ function showReport(extra){
     LS.del('igc_data'); $('loadReport').classList.remove('show'); afterLoad();
   };
 }
+// inert also keeps the keyboard out of a locked step, not just the mouse.
+function lock(id, on){ $(id).classList.toggle('locked', on); $(id).querySelector('.step-b').inert = on; }
 function afterLoad(){
   const has = following.size || followers.size || pending.size;
-  ['step3', 'step5'].forEach(id => $(id).classList.toggle('locked', !has));
+  lock('step3', !has); lock('step5', !has);
   $('step2').classList.toggle('is-done', !!has);
   if (has){
     if (!TABS[tab].list().length) tab = Object.keys(TABS).find(k => TABS[k].act && TABS[k].list().length) || tab;
@@ -989,7 +1026,7 @@ function render(){
   : `<div class="empty">${TABS[tab].list().length ? 'Nothing matches. Try clearing the search, or untick "Hide kept" / "Hide done".' : 'This list is empty.'}</div>`;
   if ($('showMore')) $('showMore').onclick = () => { shown += 500; render(); };
 
-  const selectable = rows.filter(([u]) => !keep.has(u));
+  const selectable = rows.filter(([u]) => !keep.has(u) && !done.has(u));
   const box = $('selAllBox');
   box.disabled = !act || !selectable.length;
   box.checked = act && selectable.length > 0 && selectable.every(([u]) => selected.has(u));
@@ -1000,7 +1037,7 @@ function updateSel(){
   const n = selected.size;
   $('selCount').textContent = `${n.toLocaleString()} selected`;
   $('selbar').classList.toggle('show', n > 0);
-  $('step4').classList.toggle('locked', n === 0);
+  lock('step4', n === 0);
   $('step3').classList.toggle('is-done', n > 0);
   const todo = [...selected].filter(u => !keep.has(u) && !done.has(u));
   const L = Math.min(limit(), todo.length), sp = SPEEDS[speed()];
@@ -1010,7 +1047,7 @@ function updateSel(){
   if (todo.length){ const [a, b] = SPEEDS[speed()]; $('scriptView').value = buildScript(todo, a, b, limit()); }
   $('runSummary').innerHTML = todo.length
     ? `This run will remove <b>${L.toLocaleString()}</b> account${L === 1 ? '' : 's'}${todo.length > L ? ` (of ${todo.length.toLocaleString()} selected; run again for the rest)` : ''}. It takes about <b>${mins < 2 ? '1–2 minutes' : mins + ' minutes'}</b>.`
-    : 'Select accounts in step 3.';
+    : n ? 'Everything you selected is already marked as done. Select other accounts in step 3.' : 'Select accounts in step 3.';
 }
 
 /* ---------- List interactions ---------- */
@@ -1027,8 +1064,7 @@ $('rows').addEventListener('click', e => {
   saveMarks(); render();
 });
 $('selAllBox').onchange = e => {
-  const rows = filtered().filter(([u]) => !keep.has(u));
-  rows.forEach(([u]) => e.target.checked ? selected.add(u) : selected.delete(u));
+  filtered().forEach(([u]) => { if (!e.target.checked) selected.delete(u); else if (!keep.has(u) && !done.has(u)) selected.add(u); });
   render();
 };
 ['q', 'sort', 'hideKeep', 'hideDone'].forEach(id => $(id).addEventListener('input', () => { shown = 200; render(); }));
@@ -1052,9 +1088,14 @@ $('exportSel').onclick = () => {
 const SPEEDS = { careful: [45, 90], balanced: [20, 40], fast: [10, 20] };
 const speed = () => (document.querySelector('input[name=speed]:checked') || {}).value || 'balanced';
 const limit = () => Math.max(1, Math.min(200, parseInt($('lim').value, 10) || 50));
-$('speed').addEventListener('change', () => { LS.set('igc_speed', speed()); updateSel(); });
-$('lim').addEventListener('input', () => { LS.set('igc_lim', limit()); $('pickN').textContent = limit(); updateSel(); });
-(() => { const s = LS.get('igc_speed', null); if (s && SPEEDS[s]) document.querySelector(`input[name=speed][value=${s}]`).checked = true; const l = LS.get('igc_lim', null); if (l) $('lim').value = l; })();
+$('speed').addEventListener('change', () => { if (!isDemo) LS.set('igc_speed', speed()); updateSel(); });
+$('lim').addEventListener('input', () => { if (!isDemo) LS.set('igc_lim', limit()); $('pickN').textContent = limit(); updateSel(); });
+function restoreSettings(){
+  const s = LS.get('igc_speed', null);
+  document.querySelector(`input[name=speed][value=${SPEEDS[s] ? s : 'balanced'}]`).checked = true;
+  $('lim').value = LS.get('igc_lim', null) || 50;
+}
+restoreSettings();
 
 $('copyScript').onclick = async () => {
   const list = [...selected].filter(u => !keep.has(u) && !done.has(u));
@@ -1104,7 +1145,8 @@ async function igRunner(USERS, MIN, MAX, LIMIT){
 
   // The window must be opened from a real click, or the browser blocks it.
   await new Promise(res => panel.querySelector('#igc-start').onclick = res);
-  panel.querySelector('#igc-start').disabled = true;
+  const turnOff = id => { const b = panel.querySelector(id); b.disabled = true; b.style.opacity = '.5'; b.style.cursor = 'not-allowed'; };
+  turnOff('#igc-start');
   const w = window.open('about:blank', 'igc_worker', 'width=480,height=760,left=40,top=40');
   if (!w) return status('Your browser blocked the pop-up window. Allow pop-ups for instagram.com and run the script again.', '#c00');
 
@@ -1115,16 +1157,28 @@ async function igRunner(USERS, MIN, MAX, LIMIT){
   }
   async function waitFor(fn, ms){
     const end = Date.now() + ms;
-    while (Date.now() < end){ try { const r = fn(); if (r) return r; } catch (e) {} await sleep(400); }
+    while (Date.now() < end && !w.closed){ try { const r = fn(); if (r) return r; } catch (e) {} await sleep(400); }
     return null;
   }
-  const blockedText = doc => /Try Again Later|We restrict certain activity|action was blocked/i.test((doc.body && doc.body.innerText) || '');
+  // The account's own button is in the profile <header>. Suggested accounts further down the page have the
+  // same buttons, so those are never looked at: clicking one would unfollow the wrong person.
+  const ownBtn = doc => [...doc.querySelectorAll('header button, header [role="button"]')].find(e => /^(requested|following|follow|follow back)$/i.test(txt(e))) || null;
+  const ownState = doc => { const b = ownBtn(doc); return b ? txt(b).toLowerCase().replace('follow back', 'follow') : null; };
+  // Instagram's warning counts in a pop-up or anywhere outside the profile, but not inside it: somebody's bio may say "Try Again Later".
+  function blocked(doc){
+    const hits = el => ((el && el.innerText || '').match(/Try Again Later|We restrict certain activity|action was blocked/gi) || []).length;
+    const head = doc.querySelector('main header');
+    const prof = head ? head.closest('main') : doc.querySelector('header');
+    return [...doc.querySelectorAll('[role="dialog"], [role="alert"]')].some(el => hits(el)) || hits(doc.body) > hits(prof);
+  }
 
-  let n = 0, misses = 0;
+  const CLOSED = 'The helper window was closed, so I stopped.';
+  const BLOCKED = 'Instagram showed "Try Again Later", so I stopped. Wait a few hours before the next run.';
+  let n = 0, misses = 0, stopped = '';
   for (const u of USERS){
-    if (cancelled()){ status('Stopped.'); break; }
+    if (cancelled()){ stopped = 'Stopped.'; break; }
     if (n >= target) break;
-    if (w.closed){ status('The helper window was closed, so I stopped.', '#c00'); break; }
+    if (w.closed){ stopped = CLOSED; break; }
     status('Opening @' + u + ' (' + (n + 1) + '/' + target + ')…');
     w.location.href = 'https://www.instagram.com/' + encodeURIComponent(u) + '/';
     await sleep(2500);
@@ -1132,32 +1186,33 @@ async function igRunner(USERS, MIN, MAX, LIMIT){
     const state = await waitFor(() => {
       const d = w.document;
       if (!d || !d.body || d.location.pathname.replace(/\/+$/, '').toLowerCase() !== '/' + u.toLowerCase()) return null;
-      if (blockedText(d)) return 'blocked';
+      if (blocked(d)) return 'blocked';
+      const own = ownState(d);
+      if (own) return own;
       if (/Sorry, this page isn.t available|Profile isn.t available|User not found/i.test(d.body.innerText)) return 'gone';
-      if (findBtn(d, ['Requested'])) return 'requested';
-      if (findBtn(d, ['Following'])) return 'following';
-      if (findBtn(d, ['Follow', 'Follow Back'])) return 'not-following';
       return null;
     }, 20000);
 
-    if (state === 'blocked'){ status('Instagram showed "Try Again Later". Stopping. Wait a few hours before the next run.', '#c00'); break; }
-    if (state === 'not-following'){
+    if (state === 'blocked'){ stopped = BLOCKED; break; }
+    if (state === 'gone' || state === 'follow'){
+      // Look again before marking it done, in case the page was still loading.
       await sleep(2000);
-      if (findBtn(w.document, ['Requested', 'Following'])){ console.warn('@' + u + ' was still loading. Skipping it this time; run it again later.'); skipped.push(u); continue; }
-    }
-    if (state === 'gone' || state === 'not-following'){
+      if (w.closed){ stopped = CLOSED; break; }
+      const now = ownState(w.document);
+      if (now === 'requested' || now === 'following'){ console.warn('@' + u + ' was still loading. Skipping it this time; run it again later.'); skipped.push(u); continue; }
       console.log('· @' + u + (state === 'gone' ? ' no longer exists' : ' is already not followed/requested') + ', marking done');
       done.push(u); continue;
     }
     if (!state){
+      if (w.closed){ stopped = CLOSED; break; }
       console.warn('Could not find the Requested/Following button for @' + u + '. Is Instagram set to English? Skipping.');
       skipped.push(u);
-      if (++misses >= 3){ status('3 profiles in a row had no button I recognised. Stopping. See "It says it couldn\'t find the buttons" in step 4 of IG Cleanup.', '#c00'); break; }
+      if (++misses >= 3){ stopped = '3 profiles in a row had no button I recognised, so I stopped. See "It says it couldn\'t find the buttons" in step 4 of IG Cleanup.'; break; }
       continue;
     }
     misses = 0;
     const d = w.document;
-    findBtn(d, [state === 'requested' ? 'Requested' : 'Following']).click();
+    ownBtn(d).click();
     // Confirmation: the "Unfollow" option in the dialog/menu that pops up
     const confirm = await waitFor(() => {
       const dlgs = d.querySelectorAll('[role="dialog"]');
@@ -1166,8 +1221,8 @@ async function igRunner(USERS, MIN, MAX, LIMIT){
     }, 8000);
     if (!confirm){ console.warn('No "Unfollow" option appeared for @' + u + ', skipping'); skipped.push(u); continue; }
     confirm.click();
-    const ok = await waitFor(() => blockedText(d) ? 'blocked' : (findBtn(d, ['Follow', 'Follow Back']) && !findBtn(d, ['Requested', 'Following']) ? 'ok' : null), 10000);
-    if (ok === 'blocked'){ status('Instagram showed "Try Again Later". Stopping. Wait a few hours before the next run.', '#c00'); break; }
+    const ok = await waitFor(() => blocked(d) ? 'blocked' : (ownState(d) === 'follow' ? 'ok' : null), 10000);
+    if (ok === 'blocked'){ stopped = BLOCKED; break; }
     if (ok !== 'ok'){ console.warn('Clicked Unfollow for @' + u + ' but the button did not change. Skipping; check that profile yourself.'); skipped.push(u); continue; }
     n++; done.push(u);
     console.log('%c✓ ' + n + '/' + target + ' @' + u, 'color:green');
@@ -1177,20 +1232,27 @@ async function igRunner(USERS, MIN, MAX, LIMIT){
       for (let t = wait; t > 0 && !cancelled(); t--){ status('✓ @' + u + ' done (' + n + '/' + target + '). Next in ' + t + 's', null, true); await sleep(1000); }
     }
   }
+  if (window.igcRunId !== runId) return; // the script was pasted again: the newer run uses the same helper window now
   try { if (!w.closed) w.close(); } catch (e) {}
   window.igDone = done;
-  status('Finished: ' + n + ' removed' + (skipped.length ? ', ' + skipped.length + ' skipped' : '') + '. Copy the list below and paste it into step 5 of IG Cleanup.', '#070');
-  const ta = panel.querySelector('#igc-done'); ta.style.display = 'block'; ta.value = done.join('\n'); ta.select();
+  turnOff('#igc-stop');
+  const already = done.length - n;
+  status((stopped ? stopped + ' So far: ' : 'Finished: ') + n + ' removed' + (already ? ', ' + already + ' already unfollowed or gone' : '') + (skipped.length ? ', ' + skipped.length + ' skipped' : '') + '.' +
+    (done.length ? ' Copy the list below and paste it into step 5 of IG Cleanup.' : ''), !stopped ? '#070' : stopped === 'Stopped.' ? '#111' : '#c00');
+  if (done.length){ const ta = panel.querySelector('#igc-done'); ta.style.display = 'block'; ta.value = done.join('\n'); ta.select(); }
   if (skipped.length) console.log('Skipped: ' + skipped.join(', '));
 }
 
 /* ---------- Step 5 ---------- */
 $('applyDone').onclick = () => {
-  const names = $('doneIn').value.split(/[\s,]+/).map(s => s.replace(/^@/, '').trim().toLowerCase()).filter(Boolean);
+  const names = [...new Set($('doneIn').value.toLowerCase().split(/[\s,]+/).map(w => w.replace(/^@/, '')).filter(Boolean))];
   if (!names.length){ toast('Paste some usernames first'); return; }
-  names.forEach(u => { done.add(u); selected.delete(u); });
+  // Only accounts from the loaded lists count. Words like "removed" look like valid usernames, so the format alone can't tell.
+  const known = names.filter(u => following.has(u) || pending.has(u)), other = names.length - known.length;
+  if (!known.length){ toast('None of that is in your lists. Paste the usernames from the Instagram box.'); return; }
+  known.forEach(u => { done.add(u); selected.delete(u); });
   saveMarks(); $('doneIn').value = ''; render();
-  toast(`${names.length} marked as done`);
+  toast(`${known.length} marked as done${other ? ` (ignored ${other} not in your lists)` : ''}`);
 };
 $('resetMarks').onclick = () => {
   if (!confirm('Clear every Keep and Done mark? This can\'t be undone.')) return;
@@ -1225,7 +1287,7 @@ $('demoBtn').onclick = e => {
   const names = ['sunny.days','pixel.parrot','the_bread_lab','marco.travels','noor.designs','urban.sketcher','coffee_and_code','lena.films','mountain.miles','tiny.gardens','retro.wheels','night.owl.photo','studio.kiko','daily.doodles','ocean_frames','spice.route','quiet.pages','bold.brush','city.cyclist','plant.parent.22'];
   const t0 = 1500000000, day = 86400;
   following = new Map(); followers = new Map(); pending = new Map();
-  names.forEach((u, i) => { if (i < 14) following.set(u, t0 + i * 40 * day); if (i % 3 !== 0 && i < 17) followers.set(u, t0 + i * 35 * day); });
+  names.forEach((u, i) => { if (i < 14) following.set(u, t0 + i * 40 * day); if (i % 3 !== 0 && i < 18) followers.set(u, t0 + i * 35 * day); });
   ['old.friend.2016','private.chef','hidden.trails','secret.garden.co','mystery.reads','closed.circle','low.key.lens','shy.sketches'].forEach((u, i) => pending.set(u, t0 + i * 90 * day));
   isDemo = true; keep = new Set(); done = new Set();
   $('demoNote').classList.add('hidden');
@@ -1235,25 +1297,33 @@ $('demoBtn').onclick = e => {
 };
 
 /* ---------- Restore last session ---------- */
+function savedLists(){
+  const d = LS.get('igc_data', null) || {};
+  return { savedAt: d.savedAt, following: new Map(d.following || []), followers: new Map(d.followers || []), pending: new Map(d.pending || []) };
+}
 function restoreSaved(){
-  const d = LS.get('igc_data', null);
-  if (!d || !(d.following || d.followers || d.pending)) return false;
-  following = new Map(d.following || []); followers = new Map(d.followers || []); pending = new Map(d.pending || []);
+  const d = savedLists();
+  if (!KINDS.some(k => d[k].size)) return false;
+  ({ following, followers, pending } = d);
   report = [];
   const when = d.savedAt ? new Date(d.savedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'earlier';
   showReport(`<div class="file-line ok"><span class="dot"></span><span>Restored the lists you opened on ${esc(when)}. Open a newer export any time to refresh them.</span></div>`);
   afterLoad();
   return true;
 }
-function exitDemo(){
+// Back to the user's own marks and settings.
+function leaveDemo(){
   isDemo = false;
   keep = new Set(LS.get('igc_keep', [])); done = new Set(LS.get('igc_done', []));
-  following = new Map(); followers = new Map(); pending = new Map();
+  restoreSettings();
   $('demoNote').classList.remove('hidden');
+}
+function exitDemo(){
+  leaveDemo();
+  following = new Map(); followers = new Map(); pending = new Map();
   if (!restoreSaved()){ $('loadReport').classList.remove('show'); afterLoad(); }
 }
-restoreSaved();
-render();
+if (!restoreSaved()) afterLoad();
 })();
 </script>
 </body>
