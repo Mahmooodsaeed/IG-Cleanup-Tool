@@ -83,12 +83,14 @@ const profile = (u, { state = 'Requested', suggested = 'Follow', bio = '', slow 
 </script></body></html>`;
 
 const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || undefined });
+// Instagram in dark mode, with styles that would make the box's text white if they could reach it
+const HOME = '<!doctype html><html><head><style>:root{color-scheme:dark} body{background:#0c1014;color:#fff} textarea,button,a,p,div,span{color:#fff !important;background:#fff !important}</style></head><body>home</body></html>';
 // A browser profile where instagram.com is the mock site
 async function mockInstagram(){
   const c = await browser.newContext();
   await c.route('https://www.instagram.com/**', r => {
     const u = new URL(r.request().url()).pathname.split('/')[1];
-    r.fulfill({ contentType: 'text/html', body: u ? profile(u, PROFILES[u]) : '<html><body>home</body></html>' });
+    r.fulfill({ contentType: 'text/html', body: u ? profile(u, PROFILES[u]) : HOME });
   });
   return c;
 }
@@ -124,11 +126,38 @@ const ig = await ctx.newPage();
 await ig.goto('https://www.instagram.com/');
 ig.evaluate(script);
 await ig.waitForSelector('#igc-start');
+assert.match(await ig.innerText('#igc-status'), /^3 accounts ready to remove/);
+assert.ok(await ig.isHidden('#igc-stop'), 'nothing to stop yet');
 await ig.click('#igc-start');
-await ig.waitForFunction(() => /Finished|Stopp/.test(document.querySelector('#igc-status')?.textContent || ''), null, { timeout: 60000 });
+await ig.waitForSelector('#igc-stop');
+assert.ok(await ig.isHidden('#igc-start'), 'Start makes way for Stop');
+await ig.waitForSelector('#igc-copy', { timeout: 60000 });
 const finished = (await ig.inputValue('#igc-done')).split('\n').filter(Boolean);
 assert.deepEqual(finished, ['old.friend.2016', 'private.chef', 'hidden.trails']);
-assert.match(await ig.innerText('#igc-status'), /^Finished: 2 removed, 1 already unfollowed or gone\./);
+assert.equal(await ig.innerText('#igc-state'), 'Finished');
+assert.equal(await ig.innerText('#igc-counts'), '2 removed · 1 already gone');
+assert.equal(await ig.innerText('#igc-left'), '3 of 3');
+// The activity list says what happened to each account, newest first
+const activity = await ig.locator('#igc-log li').evaluateAll(l => l.map(li => li.querySelector('a').textContent + ' ' + li.querySelector('span').textContent));
+assert.deepEqual(activity, ["@hidden.trails You already don't follow it", '@private.chef Unfollowed', '@old.friend.2016 Request cancelled']);
+// Instagram's styles can't make the text unreadable
+const contrast = await ig.locator('#igc-done, #igc-status, #igc-hint, #igc-copy, #igc-log a, #igc-log span').evaluateAll(els => els.map(el => {
+  const lum = c => { const [r, g, b] = c.match(/[\d.]+/g).map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+  let bgEl = el; while (/, 0\)$/.test(getComputedStyle(bgEl).backgroundColor)) bgEl = bgEl.parentElement;
+  const [a, b] = [lum(getComputedStyle(el).color), lum(getComputedStyle(bgEl).backgroundColor)].sort((x, y) => y - x);
+  return (a + .05) / (b + .05);
+}));
+assert.ok(Math.min(...contrast) >= 4.5, 'text is readable: ' + contrast.map(c => c.toFixed(1)));
+// Copy list, both ways of copying
+await ig.evaluate(() => { navigator.clipboard.writeText = async t => { window.__clip = t; }; });
+await ig.click('#igc-copy');
+await ig.waitForFunction(() => window.__clip);
+assert.equal(await ig.evaluate(() => window.__clip), finished.join('\n'));
+await ig.evaluate(() => { navigator.clipboard.writeText = async () => { throw new Error('not allowed'); }; document.addEventListener('copy', () => { window.__copied = document.getElementById('igc-panel').shadowRoot.activeElement?.id; }); });
+await ig.click('#igc-copy');
+await ig.waitForFunction(() => window.__copied === 'igc-done');
+await ig.click('#igc-close');
+assert.equal(await ig.locator('#igc-panel').count(), 0);
 
 // 3. Tool: paste the finished list back. Repeats and stray words must not be saved as usernames.
 await tool.fill('#doneIn', 'Finished: 3 removed. Copy the list below\n@Private.Chef\n' + finished.join('\n'));
@@ -238,27 +267,34 @@ async function run(users, during, code = runner){
   await p.click('#igc-start');
   if (during) await during(p, c);
   await p.waitForFunction(() => window.igDone, null, { timeout: 60000 });
-  const result = await p.evaluate(() => ({ status: document.querySelector('#igc-status').textContent, green: document.querySelector('#igc-status').style.color === 'rgb(0, 119, 0)', done: window.igDone, wrongClick: localStorage.wrongClick }));
+  const result = await p.evaluate(() => {
+    const t = id => document.getElementById('igc-panel').shadowRoot.getElementById('igc-' + id).textContent;
+    return { status: `${t('state')} | ${t('status')} | ${t('counts')}`, done: window.igDone, wrongClick: localStorage.wrongClick };
+  });
   await c.close();
   return result;
 }
-const afterFirst = p => p.waitForFunction(() => /Next in/.test(document.querySelector('#igc-status').textContent), null, { timeout: 30000 });
-const check = async (name, users, during, status, green, done, code) => {
+const afterFirst = p => p.waitForSelector('#igc-status:has-text("Next account in")', { timeout: 30000 });
+const check = async (name, users, during, status, done, code) => {
   const r = await run(users, during, code);
   assert.match(r.status, status, name);
-  assert.equal(r.green, green, name + ': green only when it finished');
   assert.deepEqual(r.done, done, name);
   assert.equal(r.wrongClick, undefined, name + ': clicked a suggested account');
 };
 await Promise.all([
-  check('suggested accounts', ['has.suggestion', 'left.already'], null, /^Finished: 1 removed, 1 already/, true, ['has.suggestion', 'left.already']),
-  check('bio with warning words', ['funny.bio'], null, /^Finished: 1 removed\./, true, ['funny.bio']),
-  check('slow page', ['slow.page'], null, /^Finished: 1 removed\./, true, ['slow.page']),
-  check('deleted account', ['deleted.user'], null, /^Finished: 0 removed, 1 already/, true, ['deleted.user']),
-  check('blocked', ['private.chef', 'gets.blocked', 'old.friend.2016'], null, /^Instagram showed "Try Again Later".*So far: 1 removed\. Copy/, false, ['private.chef']),
-  check('stop button', ['a.one', 'a.two'], async p => { await afterFirst(p); await p.click('#igc-stop'); }, /^Stopped\. So far: 1 removed\./, false, ['a.one']),
-  check('window closed', ['a.one', 'a.two'], async (p, c) => { await afterFirst(p); await c.pages()[1].close(); }, /^The helper window was closed.*So far: 1 removed\./, false, ['a.one']),
-  check('Instagram not in English', ['other.language.1', 'other.language.2', 'other.language.3', 'a.one'], null, /^3 profiles in a row.*0 removed, 3 skipped\.$/, false, [], impatient)
+  check('suggested accounts', ['has.suggestion', 'left.already'], null, /^Finished \| All done\. \| 1 removed · 1 already gone$/, ['has.suggestion', 'left.already']),
+  check('bio with warning words', ['funny.bio'], null, /^Finished .* 1 removed$/, ['funny.bio']),
+  check('slow page', ['slow.page'], null, /^Finished .* 1 removed$/, ['slow.page']),
+  check('deleted account', ['deleted.user'], null, /^Finished .* 0 removed · 1 already gone$/, ['deleted.user']),
+  check('blocked', ['private.chef', 'gets.blocked', 'old.friend.2016'], null, /^Stopped \| Instagram showed "Try Again Later", so I stopped\. \| 1 removed$/, ['private.chef']),
+  check('stop button', ['a.one', 'a.two'], async p => { await afterFirst(p); await p.click('#igc-stop'); }, /^Stopped \| Stopped\. \| 1 removed$/, ['a.one']),
+  check('window closed', ['a.one', 'a.two'], async (p, c) => { await afterFirst(p); await c.pages()[1].close(); }, /^Stopped \| The small window was closed.* 1 removed$/, ['a.one']),
+  check('Instagram not in English', ['other.language.1', 'other.language.2', 'other.language.3', 'a.one'], null, /^Stopped \| 3 profiles in a row.* 0 removed · 3 skipped$/, [], impatient),
+  check('pop-up blocked at first', ['private.chef'], async p => {
+    await p.waitForSelector('#igc-status:has-text("blocked the small window")');
+    await p.evaluate(() => { window.open = window.realOpen; });
+    await p.click('#igc-start');
+  }, /^Finished .* 1 removed$/, ['private.chef'], 'window.realOpen = window.open; window.open = () => null;' + runner)
 ]);
 
 await browser.close();

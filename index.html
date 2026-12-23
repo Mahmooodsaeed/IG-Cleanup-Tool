@@ -652,15 +652,15 @@ footer p{margin:0 auto;max-width:640px;line-height:1.6}
             and press <kbd>Enter</kbd>.
             <br><span class="muted" style="font-size:13.5px">If Chrome says <i>"Don't paste code you don't understand"</i>, type <code>allow pasting</code>, press Enter, then paste again. That warning appears the first time for everyone.</span></li>
           <li>A small <b>IG Cleanup</b> box appears at the top right of Instagram. Click <b>Start</b>.</li>
-          <li>A small window opens and works through the accounts. <b>Leave both windows open.</b> You can use other apps in the meantime. Click <b>Stop</b> at any time.</li>
-          <li>When it finishes, the box shows the list of finished usernames, already selected. Copy it with <span class="kbdCopy"><kbd>Ctrl</kbd> + <kbd>C</kbd></span> and paste it into step 5 below.</li>
+          <li>A small window opens and works through the accounts. The box shows what's happening and the result for each one. <b>Leave both windows open.</b> You can use other apps in the meantime. Click <b>Stop</b> at any time.</li>
+          <li>When it finishes, click <b>Copy list</b> in the box and paste it into step 5 below.</li>
         </ol>
 
         <div class="callout warn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/></svg>
           <div><b>If Instagram says "Try Again Later", stop for the day.</b> The script stops automatically when it sees that message. Tomorrow, pick the Careful speed. Blocks are temporary, but pushing through them makes them last longer.</div></div>
 
         <details class="help"><summary>The small window didn't open</summary><div class="inner">
-          <p>Your browser blocked the pop-up. Look for the blocked pop-up icon at the right end of the address bar, choose <b>Always allow pop-ups from instagram.com</b>, then paste the script again.</p>
+          <p>Your browser blocked the pop-up. Look for the blocked pop-up icon at the right end of the address bar, choose <b>Always allow pop-ups from instagram.com</b>, then click <b>Start</b> again.</p>
         </div></details>
         <details class="help"><summary>It says it couldn't find the buttons</summary><div class="inner">
           <p>The script looks for the English words <b>Requested</b>, <b>Following</b> and <b>Unfollow</b>. If Instagram is set to another language, switch it to English (<span class="path"><b>Settings</b><i>›</i><b>Language</b></span>) while you run the cleanup, then switch back.</p>
@@ -1123,32 +1123,101 @@ async function igRunner(USERS, MIN, MAX, LIMIT){
   if (!location.hostname.endsWith('instagram.com')) return console.error('Run this on instagram.com');
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const txt = el => (el.innerText || el.textContent || '').trim();
-  const target = Math.min(LIMIT, USERS.length);
+  const list = USERS.slice(0, LIMIT), total = list.length;
   const done = [], skipped = [];
   window.igStop = false;
   // If the script is pasted twice, only the newest run keeps going.
   const runId = Date.now() + Math.random(); window.igcRunId = runId;
   const cancelled = () => window.igStop || window.igcRunId !== runId;
 
-  // Small status panel on the page
+  /* ----- The box at the top right. It's in a shadow root, so Instagram's own styles can't change how it looks. ----- */
   const old = document.getElementById('igc-panel'); if (old) old.remove();
-  const panel = document.createElement('div');
-  panel.id = 'igc-panel';
-  panel.style.cssText = 'position:fixed;top:12px;right:12px;z-index:2147483647;width:300px;background:#fff;color:#111;border:2px solid #6d5dfc;border-radius:12px;padding:12px;font:13px/1.45 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.25)';
-  panel.innerHTML = '<b style="font-size:14px">IG Cleanup</b><div id="igc-status" style="margin:6px 0">Ready: ' + target + ' account(s). Click Start.</div>' +
-    '<button id="igc-start" style="background:#6d5dfc;color:#fff;border:0;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer">Start</button> ' +
-    '<button id="igc-stop" style="border:1px solid #ccc;background:#fff;color:#111;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer">Stop</button>' +
-    '<textarea id="igc-done" readonly style="display:none;width:100%;height:80px;margin-top:8px;font:12px monospace"></textarea>';
-  document.body.appendChild(panel);
-  const status = (m, color, quiet) => { const s = panel.querySelector('#igc-status'); s.textContent = m; s.style.color = color || '#111'; if (!quiet) console.log('[IG Cleanup] ' + m); };
-  panel.querySelector('#igc-stop').onclick = () => { window.igStop = true; status('Stopping after the current account…'); };
+  const host = document.createElement('div');
+  host.id = 'igc-panel';
+  host.style.cssText = 'all:initial!important;position:fixed!important;top:12px!important;right:12px!important;z-index:2147483647!important';
+  const root = host.attachShadow({ mode: 'open' });
+  const css = new CSSStyleSheet();
+  css.replaceSync(`
+    .box{--bg:#fff;--soft:#f4f3f8;--ink:#17161d;--mute:#62606e;--line:#dddbe6;--accent:#5b4be6;--ok:#137a4b;--warn:#8f5a00;--bad:#c02525;color-scheme:light;
+      box-sizing:border-box;width:340px;max-width:calc(100vw - 24px);max-height:calc(100vh - 24px);overflow:auto;padding:14px 16px 16px;background:var(--bg);color:var(--ink);
+      border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.35);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;text-align:left}
+    .box.dark{--bg:#1c1b22;--soft:#28262f;--ink:#f3f2f7;--mute:#aeabba;--line:#3b3845;--accent:#a79dff;--ok:#5fd39b;--warn:#f0b454;--bad:#ff8585;color-scheme:dark}
+    *{box-sizing:border-box} [hidden]{display:none!important}
+    .top{display:flex;align-items:center;gap:8px} .top b{font-size:15px}
+    #igc-state{padding:1px 9px;border-radius:99px;background:var(--soft);color:var(--mute);font-size:12px;font-weight:600}
+    .run #igc-state{color:var(--accent)} .ok #igc-state,.ok #igc-status{color:var(--ok)} .bad #igc-state,.bad #igc-status{color:var(--bad)}
+    #igc-close{margin:-4px -6px -4px auto;width:30px;height:30px;border:0;border-radius:8px;background:none;color:var(--mute);font:20px/1 system-ui;cursor:pointer}
+    #igc-close:hover{background:var(--soft);color:var(--ink)}
+    #igc-status{margin:10px 0 0;font-weight:600;overflow-wrap:anywhere} #igc-hint{margin:3px 0 0;color:var(--mute);font-size:13px}
+    .bar{height:6px;margin:12px 0 6px;border-radius:9px;background:var(--soft);overflow:hidden} #igc-fill{height:100%;width:0;border-radius:9px;background:var(--accent);transition:width .3s}
+    .meta{display:flex;justify-content:space-between;gap:8px;color:var(--mute);font-size:12.5px;font-variant-numeric:tabular-nums}
+    .act{display:block;width:100%;margin-top:12px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:600 14px system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer}
+    .act:hover{background:var(--soft)} .act.main{border-color:transparent;background:#5b4be6;color:#fff} .act.main:hover{background:#4a3bd0} .act:disabled{opacity:.6;cursor:default}
+    :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    textarea{display:block;width:100%;height:84px;margin-top:8px;padding:8px 10px;resize:vertical;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--ink);font:12.5px/1.5 ui-monospace,Consolas,monospace}
+    details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px} summary{color:var(--mute);font-size:13px;font-weight:600;cursor:pointer}
+    ol{max-height:210px;margin:6px 0 0;padding:0;overflow:auto;list-style:none}
+    li{display:grid;grid-template-columns:16px 1fr auto;gap:0 6px;padding:5px 4px 5px 0;font-size:13px} li+li{border-top:1px solid var(--line)}
+    li a{color:var(--ink);font-weight:600;text-decoration:none;overflow-wrap:anywhere} li a:hover{text-decoration:underline} li time{color:var(--mute);font-size:12px} li span{grid-column:2/4;color:var(--mute);font-size:12.5px}
+    li i{font-style:normal;font-weight:700;color:var(--accent)} li.ok i{color:var(--ok)} li.skip i{color:var(--warn)} li.bad i{color:var(--bad)}`);
+  root.adoptedStyleSheets = [css];
+  root.innerHTML = `<section class="box" aria-label="IG Cleanup">
+    <div class="top"><b>IG Cleanup</b><span id="igc-state">Ready</span><button id="igc-close" aria-label="Close" title="Close">×</button></div>
+    <p id="igc-status" role="status"></p><p id="igc-hint"></p>
+    <div id="igc-progress" hidden><div class="bar"><div id="igc-fill"></div></div><div class="meta"><span id="igc-counts"></span><span id="igc-left"></span></div></div>
+    <button class="act main" id="igc-start">Start</button><button class="act" id="igc-stop" hidden>Stop</button>
+    <button class="act main" id="igc-copy" hidden>Copy list</button><textarea id="igc-done" readonly hidden aria-label="Finished usernames"></textarea>
+    <details id="igc-activity" open hidden><summary>Activity</summary><ol id="igc-log"></ol></details></section>`;
+  const el = id => root.getElementById('igc-' + id), box = root.querySelector('.box');
+  // Match Instagram's light or dark mode
+  const bg = [document.body, document.documentElement].map(e => (getComputedStyle(e).backgroundColor.match(/[\d.]+/g) || []).map(Number)).find(c => c.length >= 3 && c[3] !== 0);
+  if (bg ? (bg[0] * 3 + bg[1] * 6 + bg[2]) / 10 < 128 : matchMedia('(prefers-color-scheme: dark)').matches) box.classList.add('dark');
+  document.body.appendChild(host);
+
+  const plural = n => n + ' account' + (n === 1 ? '' : 's');
+  // Rough time left: the average pause plus about 6 seconds of clicking per account
+  const time = n => { const m = Math.round(n * ((MIN + MAX) / 2 + 6) / 60); return m < 2 ? 'a minute or two' : 'about ' + m + ' min'; };
+  const mode = (cls, label) => { box.classList.remove('run', 'ok', 'bad'); if (cls) box.classList.add(cls); el('state').textContent = label; };
+  const say = (msg, hint = '') => { el('status').textContent = msg; el('hint').textContent = hint; };
+  const log = msg => console.log('[IG Cleanup] ' + msg);
+  function progress(){
+    const n = done.length + skipped.length, gone = done.length - removed;
+    el('fill').style.width = n / total * 100 + '%';
+    el('counts').textContent = removed + ' removed' + (gone ? ' · ' + gone + ' already gone' : '') + (skipped.length ? ' · ' + skipped.length + ' skipped' : '');
+    el('left').textContent = n + ' of ' + total;
+  }
+  // Adds an account to the activity list, newest first. Call the result to update its line.
+  function track(u){
+    const li = document.createElement('li'), icon = document.createElement('i'), a = document.createElement('a'), at = document.createElement('time'), note = document.createElement('span');
+    a.textContent = '@' + u; a.href = 'https://www.instagram.com/' + encodeURIComponent(u) + '/'; a.target = '_blank'; a.rel = 'noopener';
+    at.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    li.append(icon, a, at, note); el('log').prepend(li);
+    return (kind, msg) => { li.className = kind; icon.textContent = { ok: '✓', skip: '!', bad: '✗' }[kind] || '•'; note.textContent = msg; log('@' + u + ': ' + msg); };
+  }
+
+  let removed = 0, misses = 0, stopped = '', advice = '';
+  el('close').onclick = () => { window.igStop = true; host.remove(); };
+  el('stop').onclick = () => { window.igStop = true; el('stop').disabled = true; el('stop').textContent = 'Stopping after this account…'; log('Stopping after the current account'); };
+  el('copy').onclick = async () => {
+    let ok = true;
+    try { await navigator.clipboard.writeText(el('done').value); } catch (e) { el('done').select(); ok = document.execCommand('copy'); }
+    el('copy').textContent = ok ? 'Copied ✓' : 'Press Ctrl+C (Cmd+C on Mac) to copy';
+    setTimeout(() => el('copy').textContent = 'Copy list', 3000);
+  };
+  say(plural(total) + ' ready to remove', 'Takes ' + time(total) + '. A small window will open and do the work. Keep it and this tab open.');
 
   // The window must be opened from a real click, or the browser blocks it.
-  await new Promise(res => panel.querySelector('#igc-start').onclick = res);
-  const turnOff = id => { const b = panel.querySelector(id); b.disabled = true; b.style.opacity = '.5'; b.style.cursor = 'not-allowed'; };
-  turnOff('#igc-start');
-  const w = window.open('about:blank', 'igc_worker', 'width=480,height=760,left=40,top=40');
-  if (!w) return status('Your browser blocked the pop-up window. Allow pop-ups for instagram.com and run the script again.', '#c00');
+  let w = null;
+  while (!w){
+    await new Promise(res => el('start').onclick = res);
+    w = window.open('about:blank', 'igc_worker', 'width=480,height=760,left=40,top=40');
+    if (!w){ mode('bad', 'Blocked'); say('Your browser blocked the small window', 'Click the blocked pop-up icon in the address bar, allow pop-ups for instagram.com, then click Start again.'); }
+  }
+  mode('run', 'Running');
+  el('status').setAttribute('aria-live', 'off'); // it changes every second now; screen readers get the end result
+  el('start').hidden = el('close').hidden = true;
+  el('stop').hidden = el('progress').hidden = el('activity').hidden = false;
+  progress();
 
   function findBtn(doc, labels, root){
     const els = [...(root || doc).querySelectorAll('button, [role="button"]')];
@@ -1172,14 +1241,14 @@ async function igRunner(USERS, MIN, MAX, LIMIT){
     return [...doc.querySelectorAll('[role="dialog"], [role="alert"]')].some(el => hits(el)) || hits(doc.body) > hits(prof);
   }
 
-  const CLOSED = 'The helper window was closed, so I stopped.';
-  const BLOCKED = 'Instagram showed "Try Again Later", so I stopped. Wait a few hours before the next run.';
-  let n = 0, misses = 0, stopped = '';
-  for (const u of USERS){
-    if (cancelled()){ stopped = 'Stopped.'; break; }
-    if (n >= target) break;
-    if (w.closed){ stopped = CLOSED; break; }
-    status('Opening @' + u + ' (' + (n + 1) + '/' + target + ')…');
+  for (const [i, u] of list.entries()){
+    if (cancelled()){ stopped = 'Stopped'; break; }
+    const windowClosed = () => { stopped = 'The small window was closed, so I stopped'; };
+    if (w.closed){ windowClosed(); break; }
+    const note = track(u);
+    const skip = why => { skipped.push(u); note('skip', 'Skipped: ' + why); progress(); };
+    const warned = () => { stopped = 'Instagram showed "Try Again Later", so I stopped'; advice = 'Wait a few hours before the next run. '; note('bad', 'Instagram showed "Try Again Later"'); };
+    say('Working on @' + u); note('', 'Opening the profile…');
     w.location.href = 'https://www.instagram.com/' + encodeURIComponent(u) + '/';
     await sleep(2500);
     // Wait until the profile header has loaded
@@ -1193,25 +1262,24 @@ async function igRunner(USERS, MIN, MAX, LIMIT){
       return null;
     }, 20000);
 
-    if (state === 'blocked'){ stopped = BLOCKED; break; }
+    if (state === 'blocked'){ warned(); break; }
+    // Look again before marking it done, in case the page was still loading.
+    if (state === 'gone' || state === 'follow') await sleep(2000);
+    if (w.closed){ windowClosed(); note('bad', 'The small window was closed'); break; }
     if (state === 'gone' || state === 'follow'){
-      // Look again before marking it done, in case the page was still loading.
-      await sleep(2000);
-      if (w.closed){ stopped = CLOSED; break; }
       const now = ownState(w.document);
-      if (now === 'requested' || now === 'following'){ console.warn('@' + u + ' was still loading. Skipping it this time; run it again later.'); skipped.push(u); continue; }
-      console.log('· @' + u + (state === 'gone' ? ' no longer exists' : ' is already not followed/requested') + ', marking done');
-      done.push(u); continue;
+      if (now === 'requested' || now === 'following') skip('the page was still loading. Run it again later.');
+      else { done.push(u); note('ok', state === 'gone' ? 'This account no longer exists' : 'You already don\'t follow it'); progress(); }
+      continue;
     }
     if (!state){
-      if (w.closed){ stopped = CLOSED; break; }
-      console.warn('Could not find the Requested/Following button for @' + u + '. Is Instagram set to English? Skipping.');
-      skipped.push(u);
-      if (++misses >= 3){ stopped = '3 profiles in a row had no button I recognised, so I stopped. See "It says it couldn\'t find the buttons" in step 4 of IG Cleanup.'; break; }
+      skip('no Requested or Following button found.');
+      if (++misses >= 3){ stopped = '3 profiles in a row had no button I recognised, so I stopped'; advice = 'See "It says it couldn\'t find the buttons" in step 4 of IG Cleanup. '; break; }
       continue;
     }
     misses = 0;
     const d = w.document;
+    note('', state === 'requested' ? 'Cancelling your request…' : 'Unfollowing…');
     ownBtn(d).click();
     // Confirmation: the "Unfollow" option in the dialog/menu that pops up
     const confirm = await waitFor(() => {
@@ -1219,28 +1287,28 @@ async function igRunner(USERS, MIN, MAX, LIMIT){
       const dlg = dlgs.length ? dlgs[dlgs.length - 1] : d;
       return findBtn(d, ['Unfollow'], dlg) || [...dlg.querySelectorAll('span,div')].find(e => txt(e) === 'Unfollow' && !e.children.length);
     }, 8000);
-    if (!confirm){ console.warn('No "Unfollow" option appeared for @' + u + ', skipping'); skipped.push(u); continue; }
+    if (!confirm){ skip('no "Unfollow" option appeared.'); continue; }
     confirm.click();
     const ok = await waitFor(() => blocked(d) ? 'blocked' : (ownState(d) === 'follow' ? 'ok' : null), 10000);
-    if (ok === 'blocked'){ stopped = BLOCKED; break; }
-    if (ok !== 'ok'){ console.warn('Clicked Unfollow for @' + u + ' but the button did not change. Skipping; check that profile yourself.'); skipped.push(u); continue; }
-    n++; done.push(u);
-    console.log('%c✓ ' + n + '/' + target + ' @' + u, 'color:green');
-    if (n < target && !cancelled()){
+    if (ok === 'blocked'){ warned(); break; }
+    if (ok !== 'ok'){ skip('I clicked Unfollow, but the button didn\'t change. Check this profile yourself.'); continue; }
+    removed++; done.push(u);
+    note('ok', state === 'requested' ? 'Request cancelled' : 'Unfollowed'); progress();
+    if (i < total - 1 && !cancelled()){
       const wait = Math.round(MIN + Math.random() * (MAX - MIN));
-      console.log('   waiting ' + wait + 's…');
-      for (let t = wait; t > 0 && !cancelled(); t--){ status('✓ @' + u + ' done (' + n + '/' + target + '). Next in ' + t + 's', null, true); await sleep(1000); }
+      log('Waiting ' + wait + 's before the next account');
+      for (let t = wait; t > 0 && !cancelled() && !w.closed; t--){ say('Next account in ' + t + 's', 'Time left: ' + time(total - i - 1) + '. Keep both windows open.'); await sleep(1000); }
     }
   }
   if (window.igcRunId !== runId) return; // the script was pasted again: the newer run uses the same helper window now
   try { if (!w.closed) w.close(); } catch (e) {}
+  mode(!stopped ? 'ok' : stopped === 'Stopped' ? '' : 'bad', stopped ? 'Stopped' : 'Finished');
+  el('status').removeAttribute('aria-live');
+  say(stopped ? stopped + '.' : 'All done.', advice + (done.length ? 'Copy the list and paste it into step 5 of IG Cleanup, so it knows who\'s done.' : 'Nobody was removed.'));
+  el('stop').hidden = true; el('close').hidden = false;
+  if (done.length){ el('copy').hidden = el('done').hidden = false; el('done').value = done.join('\n'); el('done').select(); }
+  log(el('status').textContent + ' ' + el('counts').textContent + (skipped.length ? '. Skipped: ' + skipped.join(', ') : ''));
   window.igDone = done;
-  turnOff('#igc-stop');
-  const already = done.length - n;
-  status((stopped ? stopped + ' So far: ' : 'Finished: ') + n + ' removed' + (already ? ', ' + already + ' already unfollowed or gone' : '') + (skipped.length ? ', ' + skipped.length + ' skipped' : '') + '.' +
-    (done.length ? ' Copy the list below and paste it into step 5 of IG Cleanup.' : ''), !stopped ? '#070' : stopped === 'Stopped.' ? '#111' : '#c00');
-  if (done.length){ const ta = panel.querySelector('#igc-done'); ta.style.display = 'block'; ta.value = done.join('\n'); ta.select(); }
-  if (skipped.length) console.log('Skipped: ' + skipped.join(', '));
 }
 
 /* ---------- Step 5 ---------- */
@@ -1264,7 +1332,6 @@ function setOS(mac){
   $('osMac').classList.toggle('on', mac); $('osWin').classList.toggle('on', !mac);
   $('kbdMac').classList.toggle('hidden', !mac); $('kbdWin').classList.toggle('hidden', mac);
   document.querySelectorAll('.kbdPaste').forEach(e => e.innerHTML = mac ? '<kbd>⌘ Cmd</kbd> + <kbd>V</kbd>' : '<kbd>Ctrl</kbd> + <kbd>V</kbd>');
-  document.querySelectorAll('.kbdCopy').forEach(e => e.innerHTML = mac ? '<kbd>⌘ Cmd</kbd> + <kbd>C</kbd>' : '<kbd>Ctrl</kbd> + <kbd>C</kbd>');
 }
 $('osMac').onclick = () => setOS(true); $('osWin').onclick = () => setOS(false);
 setOS(/Mac|iPhone|iPad/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || ''));

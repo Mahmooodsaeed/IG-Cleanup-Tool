@@ -39,8 +39,8 @@ It works without an internet connection.
 | **1. Get your data** | Instagram → Settings → Accounts Center → Your information and permissions → **Download your information** → *Some of your information* → **Followers and following**. Set **Date range: All time** and **Format: JSON**. |
 | **2. Open it** | Drop the ZIP file Instagram emails you onto the page. You don't need to unzip it. |
 | **3. Choose** | Browse "Don't follow back" or "Pending requests", click **Keep** on anyone you want to keep, then click **Select the next 50**. |
-| **4. Run** | Click **Copy cleanup script**. On instagram.com (desktop Chrome or Edge), open the Console (`Ctrl+Shift+J`, or `Cmd+Option+J` on Mac), paste, press Enter, then click **Start** in the box that appears. If Chrome warns about pasting, type `allow pasting` and press Enter first. |
-| **5. Tick off** | Paste the finished usernames back into the page so it knows where you left off. |
+| **4. Run** | Click **Copy cleanup script**. On instagram.com (desktop Chrome or Edge), open the Console (`Ctrl+Shift+J`, or `Cmd+Option+J` on Mac), paste, press Enter, then click **Start** in the box that appears. The box shows live progress and the result for each account. If Chrome warns about pasting, type `allow pasting` and press Enter first. |
+| **5. Tick off** | Click **Copy list** in the box and paste the usernames back into the page, so it knows where you left off. |
 
 > **"All time" and "JSON" matter.** With a shorter date range, older followers are missing and the tool would wrongly say they don't follow you back. The HTML format can't be read.
 
