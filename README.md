@@ -13,7 +13,7 @@ IG Cleanup is a single web page. You open Instagram's official data export in it
 - **Finds who doesn't follow you back.** Compares your following and followers lists.
 - **Finds old follow requests.** Lists every request you sent to a private account that was never accepted, even from years ago.
 - **Unfollows or cancels in safe batches.** Opens each profile and clicks **Requested → Unfollow** or **Following → Unfollow**, with random pauses so it behaves like a person.
-- **Remembers your progress.** Mark accounts to *Keep* (never removed) or *Done*. Everything is saved in your browser, so you can do a few batches a day.
+- **Remembers your progress.** Mark accounts to *Keep* (never removed) or *Done*. Everything is saved in your browser, so you can do a few batches a day. If you refresh Instagram during a run, paste the same script again and it carries on.
 - **Private by design.** The browser blocks the page from connecting to the internet, and it never asks for your password.
 
 ## How to use it
@@ -39,7 +39,7 @@ It works without an internet connection.
 | **1. Get your data** | Instagram → Settings → Accounts Center → Your information and permissions → **Download your information** → *Some of your information* → **Followers and following**. Set **Date range: All time** and **Format: JSON**. |
 | **2. Open it** | Drop the ZIP file Instagram emails you onto the page. You don't need to unzip it. |
 | **3. Choose** | Browse "Don't follow back" or "Pending requests", click **Keep** on anyone you want to keep, then click **Select the next 50**. |
-| **4. Run** | Click **Copy cleanup script**. On instagram.com (desktop Chrome or Edge), open the Console (`Ctrl+Shift+J`, or `Cmd+Option+J` on Mac), paste, press Enter, then click **Start** in the box that appears. The box shows live progress and the result for each account. If Chrome warns about pasting, type `allow pasting` and press Enter first. |
+| **4. Run** | Click **Copy cleanup script**. On instagram.com (desktop Chrome or Edge), open the Console (`Ctrl+Shift+J`, or `Cmd+Option+J` on Mac), paste, press Enter, then click **Start** in the box that appears. Each profile opens in a small window next to the box, which shows the result for each account and who's next. You can **Skip**, **Pause** or **Stop** at any time. If Chrome warns about pasting, type `allow pasting` and press Enter first. |
 | **5. Tick off** | Click **Copy list** in the box and paste the usernames back into the page, so it knows where you left off. |
 
 > **"All time" and "JSON" matter.** With a shorter date range, older followers are missing and the tool would wrongly say they don't follow you back. The HTML format can't be read.
@@ -82,7 +82,7 @@ Instagram limits how fast anyone can unfollow. Going too fast gets you a tempora
 
 - The whole tool is one file, [`index.html`](index.html). You can read every line.
 - A Content Security Policy (`default-src 'none'`) makes the browser block **every** network request from the page, so your export can't be uploaded even by accident.
-- The cleanup script runs inside your own Instagram tab, using the login you already have. It never asks for or reads your password, and it doesn't send data anywhere.
+- The cleanup script runs inside your own Instagram tab, using the login you already have. It never asks for or reads your password, and it doesn't send data anywhere. It keeps the finished usernames in your browser until you copy them, so a refresh can't lose them.
 - Your lists and Keep/Done marks are saved in your browser's local storage, on your computer only. Use **Clear loaded lists** to remove them.
 
 ## Try it without your own data
@@ -162,7 +162,7 @@ The end-to-end test (Node.js 20.15 or newer):
 - checks that sample data never overwrites real saved lists, marks or settings
 - builds a realistic export ZIP (split follower files in any order, plus unrelated files) and checks it's read correctly
 - opens HTML-only, broken and partly damaged ZIPs and checks that lists you already loaded aren't lost
-- runs the script on awkward profiles: suggested accounts with the same buttons, a bio that says "Try Again Later", slow pages, deleted accounts, a real block, the Stop button and a closed window
+- runs the script on awkward profiles: suggested accounts with the same buttons, a bio that says "Try Again Later", slow pages, deleted accounts, a real block, the Skip, Pause and Stop buttons, a closed window and a refresh in the middle of a run
 - fails if the page makes any network request
 
 ```bash

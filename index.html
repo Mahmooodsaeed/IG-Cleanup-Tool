@@ -652,7 +652,7 @@ footer p{margin:0 auto;max-width:640px;line-height:1.6}
             and press <kbd>Enter</kbd>.
             <br><span class="muted" style="font-size:13.5px">If Chrome says <i>"Don't paste code you don't understand"</i>, type <code>allow pasting</code>, press Enter, then paste again. That warning appears the first time for everyone.</span></li>
           <li>An <b>IG Cleanup</b> box appears in the middle of Instagram. Click <b>Start</b>. You can drag its top bar to move it, or its edges and corners to resize it.</li>
-          <li>A small window opens and works through the accounts. The box shows what's happening and the result for each one. <b>Leave both windows open.</b> You can use other apps in the meantime. Click <b>Stop</b> at any time.</li>
+          <li>A small window opens next to the box and works through the accounts, while the box shows the result for each one. <b>Leave both windows open.</b> You can use other apps in the meantime. Before each account, the box says who's next: click <b>Skip</b> to leave them alone. You can also <b>Pause</b> or <b>Stop</b> at any time.</li>
           <li>When it finishes, click <b>Copy list</b> in the box and paste it into step 5 below.</li>
         </ol>
 
@@ -661,6 +661,9 @@ footer p{margin:0 auto;max-width:640px;line-height:1.6}
 
         <details class="help"><summary>The small window didn't open</summary><div class="inner">
           <p>Your browser blocked the pop-up. Look for the blocked pop-up icon at the right end of the address bar, choose <b>Always allow pop-ups from instagram.com</b>, then click <b>Start</b> again.</p>
+        </div></details>
+        <details class="help"><summary>I closed or refreshed Instagram during a run</summary><div class="inner">
+          <p>Nothing is lost. Paste the same script again and it carries on where it stopped. The finished usernames stay in your browser until you copy them.</p>
         </div></details>
         <details class="help"><summary>It says it couldn't find the buttons</summary><div class="inner">
           <p>The script looks for the English words <b>Requested</b>, <b>Following</b> and <b>Unfollow</b>. If Instagram is set to another language, switch it to English (<span class="path"><b>Settings</b><i>›</i><b>Language</b></span>) while you run the cleanup, then switch back.</p>
@@ -1129,8 +1132,15 @@ async function igRunner(USERS, MIN, MAX, LIMIT){
   if (!location.hostname.endsWith('instagram.com')) return console.error('Run this on instagram.com');
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const txt = el => (el.innerText || el.textContent || '').trim();
-  const list = USERS.slice(0, LIMIT), total = list.length;
-  const done = [], skipped = [];
+  const done = [], skipped = [], passed = new Set(); // passed: the ones you skipped yourself
+  // Finished usernames are kept in this browser until you copy them, so a refresh or a closed tab can't lose them.
+  const SAVE = 'igc_finished', SCRIPT = USERS.join(' ');
+  const saved = () => { try { const s = JSON.parse(localStorage.getItem(SAVE)); if (s && Date.now() - s.at < 7 * 864e5) return s; } catch (e) {} return { names: [] }; };
+  const save = () => { try { localStorage.setItem(SAVE, JSON.stringify({ at: Date.now(), script: SCRIPT, names: [...new Set([...saved().names, ...done])] })); } catch (e) {} };
+  const last = saved();
+  let earlier = last.names;
+  // Pasting the same script again carries on where it stopped.
+  const list = USERS.slice(0, LIMIT).filter(u => last.script !== SCRIPT || !earlier.includes(u)), total = list.length;
   window.igStop = false;
   // If the script is pasted twice, only the newest run keeps going.
   const runId = Date.now() + Math.random(); window.igcRunId = runId;
@@ -1153,7 +1163,7 @@ async function igRunner(USERS, MIN, MAX, LIMIT){
     .top{display:flex;align-items:center;gap:8px;padding:10px 18px 8px 14px;border-bottom:1px solid var(--line);cursor:move;user-select:none;touch-action:none} .top b{font-size:16px}
     .bot{flex:none;width:42px;height:42px;overflow:visible} .bot-arm,.bot-eyes,.bot-antenna{transform-box:view-box}
     .bot-arm{transform-origin:46px 42px;transform:rotate(48deg);animation:wave 6s ease-in-out infinite} .bot-eyes{transform-origin:32px 23px;animation:blink 4.2s infinite} .bot-antenna{transform-origin:32px 12px;animation:bob 3s ease-in-out infinite}
-    .run .bot-arm,.bad .bot-arm{animation:none} .run .bot-eyes{animation:look 5s ease-in-out infinite} .run .bot-antenna{animation-duration:1.2s} .ok .bot-arm{animation-duration:2.4s} .bad .bot-antenna{animation:none}
+    .run .bot-arm,.bad .bot-arm,.idle .bot-arm{animation:none} .run .bot-eyes{animation:look 5s ease-in-out infinite} .run .bot-antenna{animation-duration:1.2s} .ok .bot-arm{animation-duration:2.4s} .bad .bot-antenna,.idle .bot-antenna{animation:none}
     @keyframes wave{0%,40%,100%{transform:rotate(48deg)}6%,18%{transform:rotate(28deg)}12%,24%{transform:rotate(62deg)}30%{transform:rotate(34deg)}} @keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
     @keyframes bob{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}} @keyframes look{0%,45%,100%{transform:translateX(-2.5px)}50%,90%{transform:translateX(2.5px)}47%,95%{transform:scaleY(.1)}}
     @media (prefers-reduced-motion:reduce){.bot *{animation:none!important}}
@@ -1165,6 +1175,8 @@ async function igRunner(USERS, MIN, MAX, LIMIT){
     #igc-status{margin:0;font-size:16px;font-weight:600;overflow-wrap:anywhere} #igc-hint{margin:3px 0 0;color:var(--mute);font-size:14px}
     .bar{height:6px;margin:12px 0 6px;border-radius:9px;background:var(--soft);overflow:hidden} #igc-fill{height:100%;width:0;border-radius:9px;background:var(--accent);transition:width .3s}
     .meta{display:flex;justify-content:space-between;gap:8px;color:var(--mute);font-size:13.5px;font-variant-numeric:tabular-nums}
+    .now{display:flex;align-items:center;gap:10px} .now p{flex:1} .now button{flex:none;width:auto;margin:-4px 0;padding:6px 14px;font-size:13px}
+    .acts{display:flex;gap:8px} #igc-earlier{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--soft);font-size:13.5px} #igc-earlier p{margin:0} #igc-earlier button{margin-top:8px;padding:7px 12px;font-size:13px}
     .act{display:block;width:100%;margin-top:12px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:600 14px system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer}
     .act:hover{background:var(--soft)} .act.main{border-color:transparent;background:#5b4be6;color:#fff} .act.main:hover{background:#4a3bd0} .act:disabled{opacity:.6;cursor:default}
     :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -1183,9 +1195,10 @@ async function igRunner(USERS, MIN, MAX, LIMIT){
   root.innerHTML = `<section class="box" aria-label="IG Cleanup">
     <div class="top" title="Drag to move">${ROBOT}<b>IG Cleanup</b><span id="igc-state">Ready</span><button id="igc-close" aria-label="Close" title="Close">×</button></div>
     <div class="body">
-    <p id="igc-status" role="status"></p><p id="igc-hint"></p>
+    <div class="now"><p id="igc-status" role="status"></p><button class="act" id="igc-skip" hidden>Skip</button></div><p id="igc-hint"></p>
+    <div id="igc-earlier" hidden><p></p><button class="act">Copy that list now</button></div>
     <div id="igc-progress" hidden><div class="bar"><div id="igc-fill"></div></div><div class="meta"><span id="igc-counts"></span><span id="igc-left"></span></div></div>
-    <button class="act main" id="igc-start">Start</button><button class="act" id="igc-stop" hidden>Stop</button>
+    <button class="act main" id="igc-start">Start</button><div class="acts"><button class="act" id="igc-pause" hidden>Pause</button><button class="act" id="igc-stop" hidden>Stop</button></div>
     <button class="act main" id="igc-copy" hidden>Copy list</button><textarea id="igc-done" readonly hidden aria-label="Finished usernames"></textarea>
     <div id="igc-activity" hidden><h2>Activity</h2><ol id="igc-log"></ol></div>
     </div>${['n', 's', 'e', 'w', 'ne', 'nw', 'sw', 'se'].map(d => `<div data-dir="${d}"></div>`).join('')}</section>`;
@@ -1195,18 +1208,43 @@ async function igRunner(USERS, MIN, MAX, LIMIT){
   if (bg ? (bg[0] * 3 + bg[1] * 6 + bg[2]) / 10 < 128 : matchMedia('(prefers-color-scheme: dark)').matches) box.classList.add('dark');
   document.body.appendChild(host);
 
-  // Drag the top bar to move the box, or an edge or corner to resize it. Until you do, it stays in the middle.
+  // Drag the top bar to move the box, or an edge or corner to resize it. Until you do, it stays in the middle
+  // (together with the small window, once that's open).
   const GAP = 8, MIN_W = 300, MIN_H = 200;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
   const pageW = () => document.documentElement.clientWidth, pageH = () => window.innerHeight;
-  let moved = false;
+  let moved = false, w = null; // w: the small window with the profiles
+  // Where this page is on the screen. The mouse tells us: page zoom and a docked Console make it hard to calculate.
+  const page = { x: window.screenX, y: window.screenY + window.outerHeight - window.innerHeight, zoom: 1 };
+  let from = null;
+  function locate(e){
+    if (!e.screenX && !e.screenY) return; // a click made with the keyboard
+    from = from || e;
+    const zoom = Math.abs(e.clientX - from.clientX) > 40 ? (e.screenX - from.screenX) / (e.clientX - from.clientX) : page.zoom;
+    if (zoom > .2 && zoom < 6) page.zoom = zoom;
+    page.x = e.screenX - e.clientX * page.zoom; page.y = e.screenY - e.clientY * page.zoom;
+  }
+  box.addEventListener('pointerenter', () => { from = null; });
+  box.addEventListener('pointermove', locate); box.addEventListener('pointerdown', locate);
+  // Keep the small window attached to the side of the box, at the same height
+  const SMALL_W = 480, SEAM = 4;
+  function dock(){
+    if (!w || w.closed) return;
+    const at = box.getBoundingClientRect(), z = page.zoom, left = page.x + at.left * z, right = page.x + at.right * z;
+    const min = screen.availLeft || 0, max = min + screen.availWidth;
+    const x = right + SEAM + SMALL_W <= max ? right + SEAM : left - SEAM - SMALL_W >= min ? left - SEAM - SMALL_W : max - SMALL_W;
+    try { w.resizeTo(SMALL_W, Math.round(Math.max(420, at.height * z))); w.moveTo(Math.round(x), Math.round(page.y + at.top * z)); } catch (e) {}
+  }
+  // Clicking the box brings the browser forward, which hides the small window behind it. Bring that back too.
+  const raise = e => { if (e.detail && w && !w.closed) w.focus(); };
   function place(x, y){
     host.style.setProperty('left', clamp(x, GAP, Math.max(GAP, pageW() - box.offsetWidth - GAP)) + 'px', 'important');
     host.style.setProperty('top', clamp(y, GAP, Math.max(GAP, pageH() - box.offsetHeight - GAP)) + 'px', 'important');
+    dock();
   }
   function settle(){
     const at = box.getBoundingClientRect();
-    if (moved) place(at.left, at.top); else place((pageW() - at.width) / 2, (pageH() - at.height) / 2);
+    if (moved) place(at.left, at.top); else place((pageW() - at.width - (w && !w.closed ? SEAM + SMALL_W / page.zoom : 0)) / 2, (pageH() - at.height) / 2);
   }
   window.addEventListener('resize', function onResize(){ if (host.isConnected) settle(); else window.removeEventListener('resize', onResize); });
   box.addEventListener('pointerdown', e => {
@@ -1227,7 +1265,7 @@ async function igRunner(USERS, MIN, MAX, LIMIT){
       if (/^[ns]/.test(dir)) box.style.height = bottom - top + 'px';
       place(left, top);
     };
-    grip.onpointerup = grip.onpointercancel = () => { grip.onpointermove = null; };
+    grip.onpointerup = grip.onpointercancel = () => { grip.onpointermove = null; if (w && !w.closed) w.focus(); };
   });
 
   const plural = n => n + ' account' + (n === 1 ? '' : 's');
@@ -1251,30 +1289,68 @@ async function igRunner(USERS, MIN, MAX, LIMIT){
     return (kind, msg) => { li.className = kind; icon.textContent = { ok: '✓', skip: '!', bad: '✗' }[kind] || '•'; note.textContent = msg; log('@' + u + ': ' + msg); };
   }
 
-  let removed = 0, misses = 0, stopped = '', advice = '';
-  el('close').onclick = () => { window.igStop = true; host.remove(); };
-  el('stop').onclick = () => { window.igStop = true; el('stop').disabled = true; el('stop').textContent = 'Stopping after this account…'; log('Stopping after the current account'); };
-  el('copy').onclick = async () => {
+  let removed = 0, misses = 0, stopped = '', advice = '', paused = false, upNext = null;
+  async function copy(button, names){
+    const label = button.textContent;
     let ok = true;
-    try { await navigator.clipboard.writeText(el('done').value); } catch (e) { el('done').select(); ok = document.execCommand('copy'); }
-    el('copy').textContent = ok ? 'Copied ✓' : 'Press Ctrl+C (Cmd+C on Mac) to copy';
-    setTimeout(() => el('copy').textContent = 'Copy list', 3000);
+    el('done').value = names.join('\n');
+    try { await navigator.clipboard.writeText(el('done').value); } catch (e) {
+      const hidden = el('done').hidden; el('done').hidden = false; el('done').select(); ok = document.execCommand('copy'); el('done').hidden = hidden && ok;
+    }
+    if (ok) copied();
+    button.textContent = ok ? 'Copied ✓' : 'Press Ctrl+C (Cmd+C on Mac) to copy';
+    setTimeout(() => button.textContent = label, 3000);
+  }
+  const copied = () => { try { localStorage.removeItem(SAVE); } catch (e) {} };
+  el('done').addEventListener('copy', copied);
+  // Shows the finished usernames, including any from an earlier run that were never copied
+  function showList(){
+    const names = [...new Set([...earlier, ...saved().names, ...done])];
+    if (!names.length) return;
+    el('copy').hidden = el('done').hidden = false; el('done').value = names.join('\n'); el('done').select();
+    el('copy').onclick = () => copy(el('copy'), names);
+  }
+  el('close').onclick = () => { window.igStop = true; host.remove(); };
+  el('stop').onclick = e => { window.igStop = true; el('stop').disabled = el('pause').disabled = true; el('stop').textContent = 'Stopping…'; if (!upNext) el('hint').textContent = 'Stopping after this account.'; log('Stopping'); raise(e); };
+  el('pause').onclick = e => {
+    paused = !paused;
+    el('pause').textContent = paused ? 'Resume' : 'Pause';
+    if (!upNext) el('hint').textContent = paused ? 'Pausing after this account.' : '';
+    log(paused ? 'Paused' : 'Resumed'); raise(e);
   };
-  say(plural(total) + ' ready to remove', 'Takes ' + time(total) + '. A small window will open and do the work. Keep it and this tab open.');
+  el('skip').onclick = e => {
+    if (!upNext) return;
+    passed.add(upNext); skipped.push(upNext); track(upNext)('skip', 'You skipped it'); upNext = null;
+    progress(); raise(e);
+  };
+  if (!total){
+    mode('ok', 'Finished'); say('Everyone in this script is already done.', 'Copy the list and paste it into step 5 of IG Cleanup, then copy a new script from there.');
+    el('start').hidden = true; showList(); settle();
+    return;
+  }
+  say(plural(total) + (total < Math.min(LIMIT, USERS.length) ? ' left to remove' : ' ready to remove'), 'Takes ' + time(total) + '. Each profile opens in a small window next to this box. Keep both open.');
+  if (earlier.length){
+    const note = el('earlier'), n = earlier.length;
+    note.hidden = false;
+    note.querySelector('p').textContent = 'Your last run finished ' + plural(n) + ', but the list wasn\'t copied. ' + (n === 1 ? 'It' : 'They') + '\'ll be in the list at the end of this run too.';
+    note.querySelector('button').onclick = async e => { await copy(e.target, earlier); if (!saved().names.length){ earlier = []; note.querySelector('p').textContent = 'Copied. Paste it into step 5 of IG Cleanup.'; } };
+  }
   settle();
 
   // The window must be opened from a real click, or the browser blocks it.
-  let w = null;
   while (!w){
     await new Promise(res => el('start').onclick = res);
-    // On the right of the screen, so it doesn't cover this box
-    w = window.open('about:blank', 'igc_worker', 'width=480,height=760,top=40,left=' + Math.max(0, (screen.availLeft || 0) + screen.availWidth - 500));
+    w = window.open('about:blank', 'igc_worker', 'width=' + SMALL_W + ',height=640,top=40,left=' + Math.max(0, (screen.availLeft || 0) + screen.availWidth - SMALL_W));
     if (!w){ mode('bad', 'Blocked'); say('Your browser blocked the small window', 'Click the blocked pop-up icon in the address bar, allow pop-ups for instagram.com, then click Start again.'); settle(); }
   }
+  // Ask before a refresh or a closed tab ends the run
+  const warn = e => { e.preventDefault(); e.returnValue = true; };
+  window.addEventListener('beforeunload', warn);
+  window.addEventListener('pagehide', () => { if (window.igcRunId === runId && !w.closed) w.close(); });
   mode('run', 'Running');
   el('status').setAttribute('aria-live', 'off'); // it changes every second now; screen readers get the end result
-  el('start').hidden = el('close').hidden = true;
-  el('stop').hidden = el('progress').hidden = el('activity').hidden = false;
+  el('start').hidden = el('close').hidden = el('earlier').hidden = true;
+  el('stop').hidden = el('pause').hidden = el('progress').hidden = el('activity').hidden = false;
   box.style.height = Math.max(420, parseFloat(box.style.height) || 640) + 'px'; // room for the activity list
   settle();
   progress();
@@ -1301,10 +1377,11 @@ async function igRunner(USERS, MIN, MAX, LIMIT){
     return [...doc.querySelectorAll('[role="dialog"], [role="alert"]')].some(el => hits(el)) || hits(doc.body) > hits(prof);
   }
 
-  for (const [i, u] of list.entries()){
-    if (cancelled()){ stopped = 'Stopped'; break; }
-    const windowClosed = () => { stopped = 'The small window was closed, so I stopped'; };
-    if (w.closed){ windowClosed(); break; }
+  const finish = u => { done.push(u); save(); progress(); };
+  const windowClosed = () => { stopped = 'The small window was closed, so I stopped'; };
+
+  // Opens one profile and removes it. Returns true if it clicked Unfollow. Sets "stopped" if the run has to end.
+  async function remove(u){
     const note = track(u);
     const skip = why => { skipped.push(u); note('skip', 'Skipped: ' + why); progress(); };
     const warned = () => { stopped = 'Instagram showed "Try Again Later", so I stopped'; advice = 'Wait a few hours before the next run. '; note('bad', 'Instagram showed "Try Again Later"'); };
@@ -1322,20 +1399,20 @@ async function igRunner(USERS, MIN, MAX, LIMIT){
       return null;
     }, 20000);
 
-    if (state === 'blocked'){ warned(); break; }
+    if (state === 'blocked') return warned();
     // Look again before marking it done, in case the page was still loading.
     if (state === 'gone' || state === 'follow') await sleep(2000);
-    if (w.closed){ windowClosed(); note('bad', 'The small window was closed'); break; }
+    if (w.closed){ windowClosed(); return note('bad', 'The small window was closed'); }
     if (state === 'gone' || state === 'follow'){
       const now = ownState(w.document);
-      if (now === 'requested' || now === 'following') skip('the page was still loading. Run it again later.');
-      else { done.push(u); note('ok', state === 'gone' ? 'This account no longer exists' : 'You already don\'t follow it'); progress(); }
-      continue;
+      if (now === 'requested' || now === 'following') return skip('the page was still loading. Run it again later.');
+      note('ok', state === 'gone' ? 'This account no longer exists' : 'You already don\'t follow it');
+      return finish(u);
     }
     if (!state){
       skip('no Requested or Following button found.');
-      if (++misses >= 3){ stopped = '3 profiles in a row had no button I recognised, so I stopped'; advice = 'See "It says it couldn\'t find the buttons" in step 4 of IG Cleanup. '; break; }
-      continue;
+      if (++misses >= 3){ stopped = '3 profiles in a row had no button I recognised, so I stopped'; advice = 'See "It says it couldn\'t find the buttons" in step 4 of IG Cleanup. '; }
+      return;
     }
     misses = 0;
     const d = w.document;
@@ -1347,26 +1424,50 @@ async function igRunner(USERS, MIN, MAX, LIMIT){
       const dlg = dlgs.length ? dlgs[dlgs.length - 1] : d;
       return findBtn(d, ['Unfollow'], dlg) || [...dlg.querySelectorAll('span,div')].find(e => txt(e) === 'Unfollow' && !e.children.length);
     }, 8000);
-    if (!confirm){ skip('no "Unfollow" option appeared.'); continue; }
+    if (!confirm) return skip('no "Unfollow" option appeared.');
     confirm.click();
     const ok = await waitFor(() => blocked(d) ? 'blocked' : (ownState(d) === 'follow' ? 'ok' : null), 10000);
-    if (ok === 'blocked'){ warned(); break; }
-    if (ok !== 'ok'){ skip('I clicked Unfollow, but the button didn\'t change. Check this profile yourself.'); continue; }
-    removed++; done.push(u);
-    note('ok', state === 'requested' ? 'Request cancelled' : 'Unfollowed'); progress();
-    if (i < total - 1 && !cancelled()){
-      const wait = Math.round(MIN + Math.random() * (MAX - MIN));
-      log('Waiting ' + wait + 's before the next account');
-      for (let t = wait; t > 0 && !cancelled() && !w.closed; t--){ say('Next account in ' + t + 's', 'Time left: ' + time(total - i - 1) + '. Keep both windows open.'); await sleep(1000); }
-    }
+    if (ok === 'blocked') return warned();
+    if (ok !== 'ok'){ skip('I clicked Unfollow, but the button didn\'t change. Check this profile yourself.'); return true; }
+    removed++; note('ok', state === 'requested' ? 'Request cancelled' : 'Unfollowed'); finish(u);
+    return true;
   }
+
+  // Waits before the next account and says who it is, so you can still skip it or pause.
+  async function countdown(next, seconds){
+    let left = seconds * 1000, tick = Date.now();
+    while (!cancelled() && !w.closed){
+      const todo = list.slice(next).filter(u => !passed.has(u));
+      if (!todo.length || left <= 0) break;
+      if (upNext !== todo[0]){ upNext = todo[0]; el('skip').hidden = false; el('skip').setAttribute('aria-label', 'Skip @' + upNext); }
+      if (paused){ mode('idle', 'Paused'); say('Next: @' + upNext, 'Paused. Click Resume to carry on, or Skip to leave this one alone.'); }
+      else { mode('run', 'Running'); say('Next in ' + Math.ceil(left / 1000) + 's: @' + upNext, 'Time left: ' + time(todo.length) + '. Keep both windows open.'); }
+      await sleep(250);
+      if (!paused) left -= Date.now() - tick;
+      tick = Date.now();
+    }
+    upNext = null; el('skip').hidden = true;
+  }
+
+  for (const [i, u] of list.entries()){
+    if (passed.has(u)) continue;
+    if (cancelled()){ stopped = 'Stopped'; break; }
+    if (w.closed){ windowClosed(); break; }
+    const clicked = await remove(u);
+    if (stopped) break;
+    // The long, random pause is for Instagram's limits. If nothing was clicked, a moment to skip or pause is enough.
+    const wait = clicked ? Math.round(MIN + Math.random() * (MAX - MIN)) : Math.min(3, MIN);
+    if (i < total - 1){ log('Waiting ' + wait + 's before the next account'); await countdown(i + 1, wait); }
+  }
+  window.removeEventListener('beforeunload', warn);
   if (window.igcRunId !== runId) return; // the script was pasted again: the newer run uses the same helper window now
   try { if (!w.closed) w.close(); } catch (e) {}
   mode(!stopped ? 'ok' : stopped === 'Stopped' ? '' : 'bad', stopped ? 'Stopped' : 'Finished');
   el('status').removeAttribute('aria-live');
-  say(stopped ? stopped + '.' : 'All done.', advice + (done.length ? 'Copy the list and paste it into step 5 of IG Cleanup, so it knows who\'s done.' : 'Nobody was removed.'));
-  el('stop').hidden = true; el('close').hidden = false;
-  if (done.length){ el('copy').hidden = el('done').hidden = false; el('done').value = done.join('\n'); el('done').select(); }
+  say(stopped ? stopped + '.' : 'All done.', advice + (done.length || earlier.length ? 'Copy the list and paste it into step 5 of IG Cleanup, so it knows who\'s done.' : 'Nobody was removed.') +
+    (passed.size ? ' To protect the ones you skipped, click Keep on them in step 3.' : ''));
+  el('stop').hidden = el('pause').hidden = true; el('close').hidden = false;
+  showList();
   log(el('status').textContent + ' ' + el('counts').textContent + (skipped.length ? '. Skipped: ' + skipped.join(', ') : ''));
   window.igDone = done;
 }

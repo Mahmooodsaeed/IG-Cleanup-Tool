@@ -139,11 +139,11 @@ const drag = async (from, dx, dy) => {
 const resizeWindow = async size => { await ig.setViewportSize(size); await ig.waitForTimeout(250); }; // the page hears about it a moment later
 const centred = async size => { const b = await box(); near(b.x + b.width / 2, size.width / 2, 'centre x'); near(b.y + b.height / 2, size.height / 2, 'centre y'); };
 await centred({ width: 1280, height: 720 });
-await resizeWindow({ width: 900, height: 700 });
-await centred({ width: 900, height: 700 });
+await resizeWindow({ width: 1200, height: 700 });
+await centred({ width: 1200, height: 700 });
 await ig.click('#igc-start');
 await ig.waitForSelector('#igc-stop');
-await centred({ width: 900, height: 700 });
+near((await box()).x, (1200 - 480 - 4 - 480) / 2, 'the box and the small window next to it are centred together');
 let was = await box(), now;
 await drag('[data-dir=se]', 100, -80); now = await box();
 near(now.width, was.width + 100, 'wider'); near(now.height, was.height - 80, 'shorter'); near(now.x, was.x, 'left edge stays'); near(now.y, was.y, 'top edge stays');
@@ -152,11 +152,11 @@ near(now.width, was.width + 60, 'wider to the left'); near(now.right, was.right,
 was = now; await drag('.top b', -40, 30); now = await box();
 near(now.x, was.x - 40, 'moved left'); near(now.y, was.y + 30, 'moved down'); near(now.width, was.width, 'same width');
 await drag('.top b', 5000, 5000); now = await box();
-assert.ok(now.right <= 900 && now.bottom <= 700, 'stays on the page when moved');
+assert.ok(now.right <= 1200 && now.bottom <= 700, 'stays on the page when moved');
 await drag('[data-dir=nw]', 5000, 5000); now = await box();
 assert.ok(now.width >= 300 && now.height >= 200, 'never gets too small to use');
 await drag('[data-dir=nw]', -5000, -5000); now = await box();
-assert.ok(now.x >= 0 && now.y >= 0 && now.right <= 900 && now.bottom <= 700, 'stays on the page when resized');
+assert.ok(now.x >= 0 && now.y >= 0 && now.right <= 1200 && now.bottom <= 700, 'stays on the page when resized');
 await resizeWindow({ width: 500, height: 420 }); now = await box();
 assert.ok(now.x >= 0 && now.y >= 0 && now.right <= 500 && now.bottom <= 420, 'stays on the page when the window shrinks');
 assert.ok(await ig.isHidden('#igc-start'), 'Start makes way for Stop');
@@ -303,7 +303,39 @@ async function run(users, during, code = runner){
   await c.close();
   return result;
 }
-const afterFirst = p => p.waitForSelector('#igc-status:has-text("Next account in")', { timeout: 30000 });
+const patient = runner.replace('const wait = clicked ?', 'const wait = clicked ? 5 : clicked ?'); // time to click Skip
+assert.notEqual(patient, runner);
+// Refreshing Instagram during a run asks first, and nothing that was finished is lost
+async function recovery(){
+  const c = await mockInstagram(), p = await c.newPage(), names = ['a.one', 'a.two', 'a.three'];
+  const paste = users => p.evaluate(`${patient}(${JSON.stringify(users)}, 1, 1, 50);`).catch(() => {});
+  const list = () => p.inputValue('#igc-done');
+  await p.goto('https://www.instagram.com/');
+  paste(names); await p.click('#igc-start'); await afterFirst(p);
+  let asked = 0; p.on('dialog', d => { asked += d.type() === 'beforeunload'; d.accept(); });
+  await p.reload();
+  assert.equal(asked, 1, 'asks before a refresh ends the run');
+  paste(names); // the same script again: only the rest is left
+  assert.match(await p.innerText('#igc-status'), /^2 accounts left to remove/);
+  assert.match(await p.innerText('#igc-earlier'), /last run finished 1 account,/);
+  await p.click('#igc-start'); await p.waitForSelector('#igc-copy', { timeout: 40000 });
+  assert.equal(await list(), names.join('\n'), 'the list has both runs');
+  await p.reload(); // finished but not copied
+  assert.equal(asked, 1, 'no question once the run is over');
+  paste(names);
+  assert.match(await p.innerText('#igc-status'), /^Everyone in this script is already done/);
+  assert.equal(await list(), names.join('\n'));
+  paste(['b.one']); // a different script still offers the old list
+  await p.waitForSelector('#igc-earlier');
+  assert.match(await p.innerText('#igc-status'), /^1 account ready to remove/);
+  await p.evaluate(() => { navigator.clipboard.writeText = async t => { window.__clip = t; }; });
+  await p.click('#igc-earlier button');
+  await p.waitForSelector('#igc-earlier:has-text("Copied")');
+  assert.equal(await p.evaluate(() => window.__clip), names.join('\n'));
+  assert.equal(await p.evaluate(() => localStorage.getItem('igc_finished')), null, 'forgotten once copied');
+  await c.close();
+}
+const afterFirst = p => p.waitForSelector('#igc-status:has-text("Next in")', { timeout: 30000 });
 const check = async (name, users, during, status, done, code) => {
   const r = await run(users, during, code);
   assert.match(r.status, status, name);
@@ -323,7 +355,20 @@ await Promise.all([
     await p.waitForSelector('#igc-status:has-text("blocked the small window")');
     await p.evaluate(() => { window.open = window.realOpen; });
     await p.click('#igc-start');
-  }, /^Finished .* 1 removed$/, ['private.chef'], 'window.realOpen = window.open; window.open = () => null;' + runner)
+  }, /^Finished .* 1 removed$/, ['private.chef'], 'window.realOpen = window.open; window.open = () => null;' + runner),
+  check('skip the next account', ['a.one', 'a.two', 'a.three'], async p => {
+    await p.waitForSelector('#igc-status:has-text("@a.two")'); // "Working on" or "Next": wait for the button
+    await p.click('#igc-skip');
+  }, /^Finished .* 2 removed · 1 skipped$/, ['a.one', 'a.three'], patient),
+  check('pause and resume', ['a.one', 'a.two'], async p => {
+    await p.click('#igc-pause'); // during the first account: finishes it, then waits
+    await p.waitForSelector('#igc-state:has-text("Paused")', { timeout: 30000 });
+    await p.waitForTimeout(3000);
+    assert.equal(await p.innerText('#igc-left'), '1 of 2', 'nothing happens while paused');
+    assert.match(await p.innerText('#igc-status'), /^Next: @a\.two$/);
+    await p.click('#igc-pause');
+  }, /^Finished .* 2 removed$/, ['a.one', 'a.two']),
+  recovery()
 ]);
 
 await browser.close();
