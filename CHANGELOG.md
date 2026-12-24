@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.0 (2026-12-23)
+## 1.1.0 (2026-12-24)
 
 **The box on Instagram**
 - **Redesigned.** It's bigger, opens in the middle of the page, and can be moved and resized. It follows Instagram's light or dark mode, and the robot keeps you company.
@@ -8,7 +8,7 @@
 - **Skip** the next account, or **Pause** and resume.
 - **Copy List** button for the finished usernames.
 - **Side by side:** each profile opens in a small window attached to the box.
-- **Refresh-proof:** Instagram asks before a run is lost, finished usernames are kept until you copy them, and pasting the same script again carries on where it stopped.
+- **Refresh-proof:** your browser asks before a refresh ends a run, finished usernames are kept until you copy them, and pasting the same script again carries on where it stopped.
 
 **The page**
 - **Your lists come first** when you come back: finished steps shrink to one line.
@@ -30,9 +30,9 @@
 - The page now says so when the browser can't save your lists or marks.
 
 **Repository**
-- New README, logo and screenshots with made-up accounts, architecture notes, issue templates, and tests on every push.
+- New README, logo and screenshots, architecture notes, issue templates, and tests on every push.
 
-## 1.0.0 (2026-09-19)
+## 1.0.0 (2026-09-21)
 
 First public release.
 
